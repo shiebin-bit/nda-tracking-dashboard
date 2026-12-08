@@ -6,6 +6,7 @@ const {existsSync,createWriteStream}=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {DatabaseSync,backup}=require('node:sqlite');
+const {normalizeCloseAction,loginItemSettings,closeDisposition,hasUnsavedRendererState,createSerializedSettingsMutator,createCompleteQuitController}=require('./lifecycle.cjs');
 
 app.setName('NDA Tracker');
 app.setPath('userData',process.env.NDA_DESKTOP_DATA_DIR?path.resolve(process.env.NDA_DESKTOP_DATA_DIR):path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'NDA Tracker'));
@@ -16,10 +17,11 @@ const settingsPath=path.join(dataRoot,'desktop-settings.json');
 const backupDirectory=path.join(dataRoot,'backups');
 const converter=app.isPackaged?path.join(process.resourcesPath,'libreoffice','program','soffice.com'):process.env.NDA_LIBREOFFICE_PATH||'C:\\Program Files\\LibreOffice\\program\\soffice.com';
 let win,tray,backend,origin='',token='',quitting=false,restarting=false,settings={};
-let log;let pending=new Map();let shuttingDown;let operationRunning=false;
+let log;let pending=new Map();let operationRunning=false,systemShutdown=false,exiting=false,pendingShow=false,windowReady=false;
 
 async function readSettings(){try{const value=JSON.parse(await fs.readFile(settingsPath,'utf8'));return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch(error){if(error.code==='ENOENT')return {};throw new Error('Desktop settings could not be read. Restore desktop-settings.json from a safe copy.');}}
-async function saveSettings(value){const temp=`${settingsPath}.${randomUUID()}.tmp`;await fs.writeFile(temp,JSON.stringify(value),{flag:'wx',mode:0o600});await fs.rename(temp,settingsPath);settings=value;}
+async function writeSettings(value){const temp=`${settingsPath}.${randomUUID()}.tmp`;await fs.writeFile(temp,JSON.stringify(value),{flag:'wx',mode:0o600});await fs.rename(temp,settingsPath);settings=value;}
+const mutateSettings=createSerializedSettingsMutator(()=>settings,writeSettings);
 function apiKey(){if(!settings.encryptedApiKey)return '';if(!safeStorage.isEncryptionAvailable())throw new Error('Windows credential protection is unavailable. Email stays disabled.');return safeStorage.decryptString(Buffer.from(settings.encryptedApiKey,'base64'));}
 function safeLog(value){log?.write(`${new Date().toISOString()} ${value}\n`);}
 async function startBackend(){
@@ -53,7 +55,9 @@ async function stopBackend(){
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>child.kill(),27_000);const timeout=setTimeout(()=>reject(new Error('The background service is still closing. The active database has not been replaced.')),35_000);child.once('exit',()=>{clearTimeout(timer);clearTimeout(timeout);resolve();});if(child.connected)child.send({type:'shutdown'});else child.kill();});
 }
 function showWindow(){
-  if(win){win.show();win.focus();return;}
+  if(!windowReady){pendingShow=true;return;}
+  pendingShow=false;
+  if(win){if(win.isMinimized())win.restore();win.show();win.focus();return;}
   win=new BrowserWindow({title:'NDA Tracker',icon:path.join(__dirname,'nda-tracker.ico'),width:1440,height:960,minWidth:390,minHeight:620,show:false,backgroundColor:'#f6f7f3',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(({url})=>{
@@ -61,12 +65,57 @@ function showWindow(){
     return {action:'deny'};
   });
   win.webContents.on('will-navigate',(event,url)=>{if(new URL(url).origin!==origin)event.preventDefault();});
-  win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();if(!settings.explainedBackground){tray.displayBalloon({title:'NDA Tracker is still running',content:'Reminders continue in the system tray. Use Quit NDA Tracker to stop.'});void saveSettings({...settings,explainedBackground:true});}}});
+  // Do not prevent query-session-end: Windows must remain free to shut down or log out.
+  win.on('query-session-end',()=>{});
+  win.on('session-end',()=>{systemShutdown=true;quitting=true;});
+  win.on('close',event=>{
+    const disposition=closeDisposition({closeAction:settings.closeAction,trayAvailable:hasFunctionalTray(),systemShutdown});
+    if(disposition==='allow'||exiting)return;
+    event.preventDefault();
+    if(disposition==='hide')hideToTray(true);
+    else void completeQuit.request();
+  });
   win.on('closed',()=>{win=null;});win.once('ready-to-show',()=>win.show());void win.loadURL(origin);
 }
 function trusted(event){if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==origin)throw new Error('Untrusted desktop request.');}
-function desktopStatus(){return {version:app.getVersion(),dataDirectory:dataRoot,mailConfigured:!!settings.encryptedApiKey,senderEmail:settings.senderEmail||'',openAtLogin:app.getLoginItemSettings({path:process.execPath,args:['--background']}).openAtLogin,converterAvailable:existsSync(converter),backgroundRunning:!!backend};}
+function desktopStatus(){return {version:app.getVersion(),dataDirectory:dataRoot,mailConfigured:!!settings.encryptedApiKey,senderEmail:settings.senderEmail||'',openAtLogin:app.getLoginItemSettings(loginItemSettings(process.execPath)).openAtLogin,closeAction:normalizeCloseAction(settings.closeAction),converterAvailable:existsSync(converter),backgroundRunning:!!backend};}
 async function requireSavedForms(){if(await win.webContents.executeJavaScript('document.documentElement.dataset.ndaDirty === "true"'))throw new Error('Save or discard your unsaved changes before changing the connection or restoring a backup.');}
+function hasFunctionalTray(){return !!tray&&!tray.isDestroyed();}
+function showMessageBox(options){
+  if(win&&!win.isDestroyed()){
+    if(win.isMinimized())win.restore();
+    if(!win.isVisible())win.show();
+    win.focus();
+    if(win.isEnabled())return dialog.showMessageBox(win,options);
+  }
+  return dialog.showMessageBox(options);
+}
+function hideToTray(explain=false){
+  if(quitting||completeQuit.isPending())return false;
+  if(!hasFunctionalTray()){void completeQuit.request();return false;}
+  if(win&&!win.isDestroyed())win.hide();
+  if(explain&&!settings.explainedBackground){
+    try{tray.displayBalloon({title:'NDA Tracker is still running',content:'Reminders continue in the system tray. Use Quit NDA Tracker to stop.'});}
+    catch(error){safeLog(`The tray notification could not be displayed: ${error.message}`);return true;}
+    void mutateSettings(current=>({...current,explainedBackground:true})).catch(error=>safeLog(`The tray preference could not be saved: ${error.message}`));
+  }
+  return true;
+}
+async function rendererIsDirty(){
+  if(!win||win.isDestroyed()||win.webContents.isDestroyed())return false;
+  try{const [workspaceDirty,desktopSettingsDirty]=await win.webContents.executeJavaScript('[document.documentElement.dataset.ndaDirty === "true", document.documentElement.dataset.ndaDesktopDirty === "true"]');return hasUnsavedRendererState(workspaceDirty,desktopSettingsDirty);}
+  catch(error){safeLog(`Unsaved changes could not be checked: ${error.message}`);return true;}
+}
+const completeQuit=createCompleteQuitController({
+  isOperationRunning:()=>operationRunning,
+  isDirty:rendererIsDirty,
+  confirmDirtyQuit:async()=>{const answer=await showMessageBox({type:'warning',title:'Quit NDA Tracker?',message:'You have unsaved changes.',detail:'Quit only if you are willing to discard those changes. Saved agreements, documents and settings will be kept.',buttons:['Cancel','Quit without saving'],defaultId:0,cancelId:0,noLink:true});return answer.response===1;},
+  showOperationBlocked:()=>showMessageBox({type:'info',title:'NDA Tracker is busy',message:'Wait for the current desktop operation to finish before quitting.',detail:'A backup, restore, or email connection change may still be in progress.',buttons:['OK'],defaultId:0,cancelId:0,noLink:true}),
+  stopBackend:async()=>{await mutateSettings.flush();await stopBackend();},
+  setQuitting:value=>{quitting=value;if(win&&!win.isDestroyed())win.setEnabled(!value);},
+  finishExit:()=>{exiting=true;if(hasFunctionalTray())tray.destroy();log?.end();app.exit(0);},
+  showShutdownError:error=>showMessageBox({type:'error',title:'NDA Tracker could not quit',message:'The background service is still closing.',detail:`NDA Tracker remains open to protect the active workspace. ${error.message}`,buttons:['OK'],defaultId:0,cancelId:0,noLink:true}),
+});
 function reloadSoon(){setTimeout(()=>{if(win&&!win.isDestroyed())void win.loadURL(origin);},150);}
 function pauseReminders(file){const db=new DatabaseSync(file);try{db.exec('PRAGMA trusted_schema=OFF');db.prepare("UPDATE workspace SET settings=json_set(settings,'$.automaticRemindersEnabled',json('false')) WHERE id=1").run();}finally{db.close();}}
 async function snapshot(source,destination){const db=new DatabaseSync(source,{readOnly:true});try{await backup(db,destination);}finally{db.close();}}
@@ -104,35 +153,52 @@ async function restoreBackup(){
 }
 function registerIpc(){
   const handlers={status:()=>desktopStatus(),folder:()=>shell.openPath(dataRoot),backup:manualBackup,restore:restoreBackup,
-    startup:async enabled=>{if(typeof enabled!=='boolean')throw new Error('Choose a valid startup preference.');app.setLoginItemSettings({openAtLogin:enabled,path:process.execPath,args:['--background']});return desktopStatus();},
+    startup:async enabled=>{if(typeof enabled!=='boolean')throw new Error('Choose a valid startup preference.');app.setLoginItemSettings({openAtLogin:enabled,...loginItemSettings(process.execPath)});return desktopStatus();},
+    'close-action':async action=>{if(action!=='tray'&&action!=='quit')throw new Error('Choose a valid close preference.');await mutateSettings(current=>({...current,closeAction:action}));return desktopStatus();},
     mail:async input=>{
       await requireSavedForms();
       if(!input||typeof input!=='object'||typeof input.senderEmail!=='string'||input.senderEmail.length>500)throw new Error('Enter a valid sender email.');
       const senderEmail=input.senderEmail.trim();if(senderEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail))throw new Error('Enter a valid sender email.');
-      const next={...settings,senderEmail};
-      if(input.clearKey===true)delete next.encryptedApiKey;
+      let encryptedApiKey;
+      if(input.clearKey===true)encryptedApiKey=null;
       else if(typeof input.apiKey==='string'&&input.apiKey.trim()){
         if(input.apiKey.trim().length<20||input.apiKey.length>4096)throw new Error('Enter a valid Brevo API key.');
         if(!safeStorage.isEncryptionAvailable())throw new Error('Windows credential protection is unavailable; the key was not saved.');
-        next.encryptedApiKey=safeStorage.encryptString(input.apiKey.trim()).toString('base64');
+        encryptedApiKey=safeStorage.encryptString(input.apiKey.trim()).toString('base64');
       }
-      const previous={...settings};restarting=true;win.setEnabled(false);let stopped=false;
-      try{await stopBackend();stopped=true;pauseReminders(database);await saveSettings(next);await startBackend();reloadSoon();}
-      catch(error){if(stopped){if(backend)await stopBackend();await saveSettings(previous);await startBackend();reloadSoon();}throw new Error('The new connection could not be applied. The previous connection was kept; automatic reminders are paused.');}
+      let previousMail;restarting=true;win.setEnabled(false);let stopped=false;
+      try{
+        await stopBackend();stopped=true;pauseReminders(database);
+        await mutateSettings(current=>{
+          previousMail={senderEmail:current.senderEmail,hasSenderEmail:Object.hasOwn(current,'senderEmail'),encryptedApiKey:current.encryptedApiKey,hasEncryptedApiKey:Object.hasOwn(current,'encryptedApiKey')};
+          const next={...current,senderEmail};
+          if(encryptedApiKey===null)delete next.encryptedApiKey;else if(encryptedApiKey!==undefined)next.encryptedApiKey=encryptedApiKey;
+          return next;
+        });
+        await startBackend();reloadSoon();
+      }
+      catch(error){
+        if(stopped){
+          if(backend)await stopBackend();
+          if(previousMail)await mutateSettings(current=>{const next={...current};if(previousMail.hasSenderEmail)next.senderEmail=previousMail.senderEmail;else delete next.senderEmail;if(previousMail.hasEncryptedApiKey)next.encryptedApiKey=previousMail.encryptedApiKey;else delete next.encryptedApiKey;return next;});
+          await startBackend();reloadSoon();
+        }
+        throw new Error('The new connection could not be applied. The previous connection was kept; automatic reminders are paused.');
+      }
       finally{restarting=false;win.setEnabled(true);}return desktopStatus();
     }};
-  for(const [name,handler] of Object.entries(handlers))ipcMain.handle(`desktop:${name}`,async(event,input)=>{trusted(event);const exclusive=['mail','backup','restore'].includes(name);if(exclusive&&operationRunning)throw new Error('Another desktop operation is still running.');if(exclusive)operationRunning=true;try{return await handler(input);}finally{if(exclusive)operationRunning=false;}});
+  for(const [name,handler] of Object.entries(handlers))ipcMain.handle(`desktop:${name}`,async(event,input)=>{trusted(event);const exclusive=['mail','backup','restore'].includes(name);const mutating=['startup','close-action','mail','backup','restore'].includes(name);if(mutating&&(completeQuit.isPending()||quitting))throw new Error('NDA Tracker is quitting.');if(exclusive&&operationRunning)throw new Error('Another desktop operation is still running.');if(exclusive)operationRunning=true;try{return await handler(input);}finally{if(exclusive)operationRunning=false;}});
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else{
-  app.on('second-instance',()=>{if(origin)showWindow();});app.on('window-all-closed',()=>{});app.on('activate',()=>{if(origin)showWindow();});
-  app.on('before-quit',event=>{if(shuttingDown)return;event.preventDefault();quitting=true;shuttingDown=(async()=>{try{await stopBackend();}catch{safeLog('The background service did not close normally. It will recover pending tasks at the next start.');}finally{tray?.destroy();log?.end();app.exit();}})();});
+  app.on('second-instance',()=>showWindow());app.on('window-all-closed',()=>{});app.on('activate',()=>showWindow());
+  app.on('before-quit',event=>{if(systemShutdown||exiting)return;event.preventDefault();void completeQuit.request();});
   app.whenReady().then(async()=>{
     await fs.mkdir(dataRoot,{recursive:true});await fs.mkdir(backupDirectory,{recursive:true});settings=await readSettings();
     const logPath=path.join(dataRoot,'desktop.log');const details=await fs.stat(logPath).catch(()=>null);if(details?.size>2*1024*1024)await fs.rename(logPath,`${logPath}.previous`).catch(()=>undefined);log=createWriteStream(logPath,{flags:'a'});
     tray=new Tray(nativeImage.createFromPath(path.join(appRoot,'public','ffm-logo.png')).resize({width:18,height:18}));tray.setToolTip('NDA Tracker · Background reminders');tray.on('double-click',()=>showWindow());
-    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open NDA Tracker',click:()=>showWindow()},{label:'Open data folder',click:()=>shell.openPath(dataRoot)},{type:'separator'},{label:'Quit NDA Tracker',click:()=>app.quit()}]));
-    registerIpc();await startBackend();powerMonitor.on('resume',()=>backend?.send({type:'wake'}));
-    if(!process.argv.includes('--background'))showWindow();
-  }).catch(error=>{dialog.showErrorBox('NDA Tracker could not start',error.message);app.quit();});
+    tray.setContextMenu(Menu.buildFromTemplate([{label:'Open NDA Tracker',click:()=>showWindow()},{label:'Minimize to tray',click:()=>hideToTray()},{label:'Open data folder',click:()=>shell.openPath(dataRoot)},{type:'separator'},{label:'Quit NDA Tracker',click:()=>void completeQuit.request()}]));
+    registerIpc();await startBackend();windowReady=true;powerMonitor.on('resume',()=>backend?.send({type:'wake'}));powerMonitor.on('shutdown',()=>{systemShutdown=true;quitting=true;});
+    if(pendingShow||!process.argv.includes('--background'))showWindow();
+  }).catch(error=>{if(quitting||exiting||completeQuit.isPending())return;dialog.showErrorBox('NDA Tracker could not start',error.message);app.quit();});
 }

@@ -27,7 +27,7 @@
 
 **Desktop edition:** this source revision targets a standalone Windows x64 installer with a bundled runtime, per-user SQLite database and local PDF conversion. Users download the installer from GitHub Releases rather than cloning the repository or installing Docker. See the [Windows installation and recovery guide](docs/WINDOWS_DESKTOP.md).
 
-Download the [v0.2.0-beta.4 Windows preview](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.4) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates; your local records, uploaded templates, signed files and email credentials are not included in the release.
+Download the [v0.2.0-beta.5 Windows preview](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.5) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates; your local records, uploaded templates, signed files and email credentials are not included in the release.
 
 The previous PostgreSQL/Docker edition is preserved at commit [`f51e672`](https://github.com/shiebin-bit/nda-tracking-dashboard/commit/f51e672). Docker commands in older guides apply to that version. Do not rebuild an existing PostgreSQL deployment from this desktop source before migrating its data.
 
@@ -140,7 +140,7 @@ The worker checks on startup and every minute. SQLite stores the daily task and 
 
 **Submitted** means Brevo accepted the request. Actual delivery must be checked in the mailbox or Brevo logs. Test emails have a `[TEST]` subject, contain example content, omit CC, and do not consume the daily reminder task.
 
-The window can be closed while reminders continue in the system tray. **The computer and NDA Tracker must remain running.** Quit from the tray to stop the background service. Sending email requires internet access; local editing and PDF generation do not.
+In **Settings → Desktop workspace**, choose whether closing the window hides NDA Tracker in the system tray or quits completely. Hiding keeps reminder checks running; quitting stops the background service. **The computer and NDA Tracker must remain running.** Double-click the tray icon to reopen, or choose **Quit NDA Tracker** from its menu to stop. Sending email requires internet access; local editing and PDF generation do not.
 
 ### Date calculation
 
@@ -363,7 +363,7 @@ Do not point tests or an import command at an active desktop data file. The Post
 
 Coverage includes date/milestone boundaries, Excel safety and duplicate handling, version conflicts, atomic renewal, follow-up notes, email scheduling and uncertain outcomes, document job recovery, signed-file validation and confirmation, and recycle-bin restoration.
 
-For **v0.2.0-beta.4**, checks on **24 November 2026** pass: **179 unit tests**, **66 SQLite integration tests**, and the production build. Browser and real-converter checks cover structural template editing, field cleanup/Undo, immutable publication and mobile layout. See [release notes](docs/RELEASE_NOTES_v0.2.0-beta.4.md) and the [verification record](docs/DESKTOP_VERIFICATION.md) for limits.
+For **v0.2.0-beta.5**, checks on **9 December 2026** pass: **189 unit tests**, **66 SQLite integration tests**, and the production build. Browser and native Windows checks cover desktop preferences, startup registration/removal, background continuity, unsaved-change cancellation and complete exit. See [release notes](docs/RELEASE_NOTES_v0.2.0-beta.5.md) and the [verification record](docs/DESKTOP_VERIFICATION.md) for limits.
 
 Desktop checks on **19 November 2026** passed: **135 unit tests**, **49 SQLite integration tests**, and client/server production compilation. The PostgreSQL engine's three incremental-migration tests were replaced by SQLite lifecycle checks; the remaining application integration suites run against disposable SQLite files with no skipped suites. An isolated PostgreSQL import also preserved generated files, signed PDFs, full CC lists and reference sequence gaps, while pausing reminders only in the destination. No real email was sent.
 

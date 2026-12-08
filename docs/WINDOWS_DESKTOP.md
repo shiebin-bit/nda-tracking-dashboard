@@ -33,7 +33,7 @@ Use **Settings → Desktop workspace → Open data folder** to find the actual d
 4. Save the intended To, optional CC list, reminder milestones and Malaysia check time. Use the explicit test button only when you want a real test email.
 5. Enable automatic reminders when ready. Enable **Start with Windows** if checks should resume after signing into Windows.
 
-Closing the window hides it to the system tray. **Quit NDA Tracker** in the tray stops all workers. Windows shutdown or sleep prevents checks; missed past dates are not replayed. On resume/startup, today's unprocessed task can run after its scheduled time. Sending email requires internet access. Local editing, document generation and backups do not.
+In **Settings → Desktop workspace → Startup & system tray**, choose what happens when you close the window: **Hide to system tray** (the default) keeps workers running; **Quit completely** stops them. Double-click the tray icon to reopen, or right-click it for Open, Hide and Quit. **Quit NDA Tracker** in the tray always stops all workers. Unsaved changes require confirmation before quitting. **Start with Windows** is optional and starts quietly in the tray after sign-in; an update does not change your startup preference. Windows shutdown or sleep prevents checks; missed past dates are not replayed. On resume/startup, today's unprocessed task can run after its scheduled time. Sending email requires internet access. Local editing, document generation and backups do not.
 
 ## Complete backup and recovery
 

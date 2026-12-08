@@ -1,10 +1,10 @@
 # NDA Tracker — Windows Installation Guide
 
-This guide applies to the **v0.2.0-beta.4 Windows x64 preview**.
+This guide applies to the **v0.2.0-beta.5 Windows x64 preview**.
 
 ## Install and open
 
-1. Download `NDA-Tracker-Setup-0.2.0-beta.4-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.4).
+1. Download `NDA-Tracker-Setup-0.2.0-beta.5-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.5).
 2. Run the installer, choose an installation folder and finish setup.
 3. Open **NDA Tracker** from the desktop shortcut or Start menu.
 
@@ -23,9 +23,9 @@ New workspaces start with reminders disabled and no email credentials. Changing 
 
 ## Keep reminders running
 
-Closing the window leaves NDA Tracker running in the system tray. Reminder checks require the computer to be awake and the application to remain running. Sending email requires an internet connection.
+Open **Settings → Desktop workspace → Startup & system tray**. **When I close the window** offers two choices: **Hide to system tray** keeps reminder checks running; **Quit completely** stops the application and reminders. Existing installations keep the hide-to-tray behavior by default. Unsaved changes require confirmation before quitting. Reminder checks require the computer to be awake. Sending email requires an internet connection.
 
-Enable **Start with Windows** to start the application after signing in. Choose **Quit NDA Tracker** from the tray to stop it completely.
+Enable **Start with Windows** to start quietly in the tray after signing in. This preference is optional and is kept unchanged during an update. Double-click the tray icon to reopen the window, or right-click it for Open, Hide and Quit. **Quit NDA Tracker** always stops the application completely, regardless of the close-window preference.
 
 ## Back up and update
 

@@ -1,18 +1,24 @@
 import {useEffect,useState} from 'react';
 import {Monitor,FolderOpen,Download,Upload,KeyRound} from 'lucide-react';
 import {Badge} from './components';
-import {desktop,type DesktopStatus} from './desktop';
+import {desktop,type DesktopStatus,type DesktopCloseAction} from './desktop';
 
 export function DesktopSettings(){
   const [status,setStatus]=useState<DesktopStatus|null>(null);const [key,setKey]=useState('');const [sender,setSender]=useState('');const [clear,setClear]=useState(false);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');
   useEffect(()=>{if(!desktop)return;let active=true;void desktop.status().then(s=>{if(active){setStatus(s);setSender(s.senderEmail);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
+  const connectionDirty=!!status&&(!!key||clear||sender!==status.senderEmail);
+  useEffect(()=>{document.documentElement.dataset.ndaDesktopDirty=String(connectionDirty);return()=>{delete document.documentElement.dataset.ndaDesktopDirty;};},[connectionDirty]);
   const bridge=desktop;if(!bridge)return null;
   const run=async(action:()=>Promise<void>)=>{if(busy)return;setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(e instanceof Error?e.message:'The operation could not be completed.');}finally{setBusy(false);}};
   return <section id="desktop-workspace" className="panel settings-panel"><div className="panel-heading"><div><h2>Desktop workspace</h2><p>This computer has its own database and files.</p></div><Monitor size={21}/></div><div className="settings-body">
     {error&&<p role="alert" className="error-text">{error}</p>}{message&&<p role="status">{message}</p>}
     {!status?<p>Loading desktop preferences…</p>:<>
       <div className="email-connection-status"><Badge tone={status.backgroundRunning?'teal':'amber'}>{status.backgroundRunning?'Background service running':'Background service stopped'}</Badge><small>Version {status.version}</small></div>
-      <label className="automatic-reminders-toggle"><input type="checkbox" disabled={busy} checked={status.openAtLogin} onChange={e=>{const enabled=e.target.checked;void run(async()=>{setStatus(await bridge.setOpenAtLogin(enabled));setMessage(enabled?'NDA Tracker will start in the tray when you sign in to Windows.':'Windows startup is disabled. Open NDA Tracker to run reminders.');});}}/><span><strong>Start with Windows</strong><small>Closing the window keeps reminders running in the tray. Quit from the tray to stop. This computer must be on and connected to the internet to send email.</small></span></label>
+      <h3>Startup &amp; system tray</h3>
+      <label className="automatic-reminders-toggle"><input type="checkbox" disabled={busy} checked={status.openAtLogin} onChange={e=>{const enabled=e.target.checked;void run(async()=>{setStatus(await bridge.setOpenAtLogin(enabled));setMessage(enabled?'NDA Tracker will start in the tray when you sign in to Windows.':'Windows startup is disabled. Open NDA Tracker to run reminders.');});}}/><span><strong>Start with Windows</strong><small>Start quietly in the system tray after you sign in to Windows.</small></span></label>
+      <label className="field">When I close the window<select disabled={busy} value={status.closeAction??'tray'} onChange={e=>{const action=e.target.value as DesktopCloseAction;void run(async()=>{setStatus(await bridge.setCloseAction(action));setMessage(action==='tray'?'Closing the window will hide NDA Tracker in the tray.':'Closing the window will quit NDA Tracker and stop reminders.');});}}><option value="tray">Hide to system tray</option><option value="quit">Quit completely</option></select></label>
+      <p className="caption">These preferences save immediately. Double-click the tray icon to reopen the window, or right-click it for Open and Quit. Quit NDA Tracker always stops the application. Unsaved changes require confirmation before quitting.</p>
+      <p className="caption">Reminder checks continue while hidden. This computer must be awake; sending email also requires an internet connection.</p>
       <p className="caption">PDF conversion: {status.converterAvailable?'Included and available':'Converter missing — reinstall the complete package'}.</p>
       <h3><KeyRound size={16}/> Your Brevo connection</h3><p className="caption">{status.mailConfigured?'A protected API key is saved. Leave the key blank to keep it.':'Add your own Brevo API key and a verified sender. Saving this connection pauses automatic reminders. Review reminder preferences and enable them again when ready.'} The key is protected by your Windows account and is excluded from database backups.</p>
       <form onSubmit={e=>{e.preventDefault();void run(async()=>{await bridge.saveMail({apiKey:key,senderEmail:sender,clearKey:clear});setKey('');setClear(false);});}}>

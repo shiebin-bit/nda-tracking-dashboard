@@ -1,5 +1,13 @@
 # Windows desktop preview verification
 
+## v0.2.0-beta.5 — 9 December 2026
+
+- 189 unit tests, 66 disposable SQLite integration tests and the production build pass. Ten focused desktop lifecycle tests cover defaults, missing tray, exact startup path/arguments, dirty cancellation, concurrent exit requests, operation races, shutdown failures and serialized preference writes/flush.
+- Browser QA with a mock desktop bridge verifies the startup checkbox, close-action selection, rejected-save feedback without changing the saved selection, unsaved local connection flag, and desktop/390px layouts.
+- Actual Windows Electron testing uses an empty isolated data folder and no mail credential. Enabling startup writes the installed executable with `--background`; disabling removes the entry. The original startup state is restored.
+- Window close with the default behavior hides the window while one backend remains. Reopening restores that window without starting a second backend. Complete-quit preference is persisted. Unsaved connection input produces a native confirmation; cancel preserves the input. Clean complete quit logs graceful desktop shutdown and leaves no application processes.
+- The installed app code is updated only after a complete live SQLite backup. Personal records, private templates, generated/signed bytes, credentials and reminder preferences are excluded from Git and release assets.
+- No database migration or extra real test email is required. Actual Windows reboot/sign-out and company application-control policies remain untested; this is an unsigned Windows x64 preview.
 ## v0.2.0-beta.4 — 24 November 2026
 
 - 179 unit tests, 66 disposable SQLite integration tests and the client/server production build pass.
