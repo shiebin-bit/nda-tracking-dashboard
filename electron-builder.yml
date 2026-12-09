@@ -39,4 +39,9 @@ nsis:
   createStartMenuShortcut: true
   deleteAppDataOnUninstall: false
   runAfterFinish: true
-publish: null
+  include: desktop/installer.nsh
+generateUpdatesFilesForAllChannels: false
+publish:
+  - provider: github
+    owner: shiebin-bit
+    repo: nda-tracking-dashboard

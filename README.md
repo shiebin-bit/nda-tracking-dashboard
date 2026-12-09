@@ -27,7 +27,7 @@
 
 **Desktop edition:** this source revision targets a standalone Windows x64 installer with a bundled runtime, per-user SQLite database and local PDF conversion. Users download the installer from GitHub Releases rather than cloning the repository or installing Docker. See the [Windows installation and recovery guide](docs/WINDOWS_DESKTOP.md).
 
-Download the [v0.2.0-beta.5 Windows preview](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.5) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates; your local records, uploaded templates, signed files and email credentials are not included in the release.
+Download the [v0.2.0-beta.6 Windows preview](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.6) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates; your local records, uploaded templates, signed files and email credentials are not included in the release.
 
 The previous PostgreSQL/Docker edition is preserved at commit [`f51e672`](https://github.com/shiebin-bit/nda-tracking-dashboard/commit/f51e672). Docker commands in older guides apply to that version. Do not rebuild an existing PostgreSQL deployment from this desktop source before migrating its data.
 
@@ -52,6 +52,7 @@ Users select an NDA or EOI template, prepare documents, generate files and keep 
 - Recoverable deletion for agreements and contracts
 - Personal SQLite persistence, register-only JSON recovery, and automatic complete database snapshots
 - Windows desktop installer with bundled PDF conversion, system tray operation and optional Windows startup
+- In-app GitHub release checks, download progress and explicit installation/restart with a complete workspace safety backup
 - Stable website references for agreements (`AGR-000001`) and documents (`DOC-000001`), including existing records
 - Supplier IDs and shared projects, with explicit assignment of existing agreements/documents and review of linked groups
 - Searchable supplier/project selection by ID or name in Documents

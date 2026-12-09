@@ -1,11 +1,14 @@
 import {useEffect,useState} from 'react';
-import {Monitor,FolderOpen,Download,Upload,KeyRound} from 'lucide-react';
+import {Monitor,FolderOpen,Download,Upload,KeyRound,RefreshCw} from 'lucide-react';
 import {Badge} from './components';
-import {desktop,type DesktopStatus,type DesktopCloseAction} from './desktop';
+import {desktop,type DesktopStatus,type DesktopCloseAction,type DesktopUpdateState,type DesktopUpdateStatus} from './desktop';
+
+const updateLabels:Record<DesktopUpdateStatus,string>={disabled:'Updates unavailable in this development copy',idle:'Ready to check',checking:'Checking for updates…',current:'You’re up to date',available:'Update available',downloading:'Downloading update…',downloaded:'Ready to install',installing:'Preparing to restart…',error:'Update needs attention'};
 
 export function DesktopSettings(){
   const [status,setStatus]=useState<DesktopStatus|null>(null);const [key,setKey]=useState('');const [sender,setSender]=useState('');const [clear,setClear]=useState(false);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');
-  useEffect(()=>{if(!desktop)return;let active=true;void desktop.status().then(s=>{if(active){setStatus(s);setSender(s.senderEmail);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
+  const [update,setUpdate]=useState<DesktopUpdateState|null>(null);
+  useEffect(()=>{if(!desktop)return;let active=true;const unsubscribe=desktop.onUpdateState(s=>{if(active)setUpdate(s);});void desktop.status().then(s=>{if(active){setStatus(s);setSender(s.senderEmail);setUpdate(s.update);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;unsubscribe();};},[]);
   const connectionDirty=!!status&&(!!key||clear||sender!==status.senderEmail);
   useEffect(()=>{document.documentElement.dataset.ndaDesktopDirty=String(connectionDirty);return()=>{delete document.documentElement.dataset.ndaDesktopDirty;};},[connectionDirty]);
   const bridge=desktop;if(!bridge)return null;
@@ -14,6 +17,19 @@ export function DesktopSettings(){
     {error&&<p role="alert" className="error-text">{error}</p>}{message&&<p role="status">{message}</p>}
     {!status?<p>Loading desktop preferences…</p>:<>
       <div className="email-connection-status"><Badge tone={status.backgroundRunning?'teal':'amber'}>{status.backgroundRunning?'Background service running':'Background service stopped'}</Badge><small>Version {status.version}</small></div>
+      <section className="desktop-updates" aria-labelledby="desktop-updates-title">
+        <h3 id="desktop-updates-title">Application updates</h3>
+        <div role="status" aria-live="polite" aria-atomic="true"><strong>{update?updateLabels[update.status]:'Loading update status…'}</strong>{update?.version&&<p>Version {update.version}</p>}{update?.message&&<p>{update.message}</p>}</div>
+        {update?.status==='downloading'&&<div className="desktop-download-progress"><progress aria-label="Update download progress" max={100} value={Math.max(0,Math.min(100,update.percent??0))}/><span>{Math.round(update.percent??0)}%</span></div>}
+        {update?.notes&&<details className="desktop-release-notes"><summary>What’s new</summary><pre>{update.notes}</pre></details>}
+        <p className="caption">Last checked: {update?.checkedAt?new Date(update.checkedAt).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur'}):'Not checked in this session'}</p>
+        <div className="backup-actions"><button type="button" className="button secondary" disabled={busy||!update||['disabled','checking','downloading','downloaded','installing'].includes(update.status)} onClick={()=>void run(async()=>{setUpdate(await bridge.checkForUpdates());})}><RefreshCw size={16}/>Check for updates</button>
+          {update?.status==='available'&&<button type="button" className="button primary" disabled={busy} onClick={()=>void run(async()=>{setUpdate(await bridge.downloadUpdate());})}><Download size={16}/>Download update</button>}
+          {update?.status==='downloaded'&&<button type="button" className="button primary" disabled={busy} onClick={()=>void run(async()=>{setUpdate(await bridge.installUpdate());})}><RefreshCw size={16}/>Install and restart</button>}
+        </div>
+        <p className="caption">Checks run when the app starts. Download and installation start only when you choose. Save your work first; installation creates a complete safety backup and restarts the app. Your saved workspace, email connection and reminder preferences stay on this computer.</p>
+        <p className="caption">{status.version.includes('-')?'This preview receives beta and stable releases':'This installation receives stable releases'} from the project’s public GitHub repository.</p>
+      </section>
       <h3>Startup &amp; system tray</h3>
       <label className="automatic-reminders-toggle"><input type="checkbox" disabled={busy} checked={status.openAtLogin} onChange={e=>{const enabled=e.target.checked;void run(async()=>{setStatus(await bridge.setOpenAtLogin(enabled));setMessage(enabled?'NDA Tracker will start in the tray when you sign in to Windows.':'Windows startup is disabled. Open NDA Tracker to run reminders.');});}}/><span><strong>Start with Windows</strong><small>Start quietly in the system tray after you sign in to Windows.</small></span></label>
       <label className="field">When I close the window<select disabled={busy} value={status.closeAction??'tray'} onChange={e=>{const action=e.target.value as DesktopCloseAction;void run(async()=>{setStatus(await bridge.setCloseAction(action));setMessage(action==='tray'?'Closing the window will hide NDA Tracker in the tray.':'Closing the window will quit NDA Tracker and stop reminders.');});}}><option value="tray">Hide to system tray</option><option value="quit">Quit completely</option></select></label>

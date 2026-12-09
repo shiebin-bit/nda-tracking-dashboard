@@ -25,6 +25,18 @@ Data lives in `%LOCALAPPDATA%\NDA Tracker`, separately from the installation dir
 
 Use **Settings → Desktop workspace → Open data folder** to find the actual directory. Installing an update into the same application location preserves this directory. Uninstalling keeps it too. To move data between computers, use the complete-backup functions, not a copy of the live database file.
 
+## In-app updates
+
+From beta.6, **Settings → Desktop workspace → Application updates** checks the public `shiebin-bit/nda-tracking-dashboard` GitHub releases. A read-only check also runs after startup. Beta builds can receive newer beta and stable releases; downgrades are disabled. Choose **Download update** to download, view progress and read the release notes. Downloading does not close the workspace or change its data.
+
+Save all forms before **Install and restart**. A native confirmation defaults to Cancel. Installation is blocked by unsaved changes or a conflicting desktop operation. The renderer is disabled during preparation, the background service drains its work and must exit cleanly, then a complete final SQLite snapshot is verified and saved under `backups/before-update`. A backup or service-stop failure cancels installation. The app rechecks the cached installer hash and starts NSIS at the current executable directory; it exits only after Windows confirms the installer process started. Startup/tray preferences and the protected email key are retained. Automatic reminders keep their saved rules, with checks resuming when the app restarts.
+
+Downloads and installation are explicit. A downloaded update is not installed by normal Quit, window close, Windows startup or shutdown. Without GitHub access, local work remains available and **Check for updates** can be retried. The first upgrade from beta.5 or earlier is manual because those builds do not contain an updater.
+
+If Windows accepts the installer process but installation later fails, the next app launch compares the attempted version with the running version and reports that the update may not have completed. It also identifies the saved pre-update backup. A successful process launch alone does not confirm installation completed. Retry from Settings or install the verified release manually into the same directory. Avoid restoring an older backup solely to retry an application update.
+
+The preview remains unsigned. Update metadata provides SHA-512 integrity checks, not an Authenticode publisher signature. Downloads use the fixed public GitHub feed, without requiring a GitHub account or token. Company policies may block execution; use the verified installer and company IT process if in-app installation cannot run. Keep a separate complete backup; a backup beside the database does not protect against computer loss.
+
 ## Email and background operation
 
 1. Obtain your own Brevo API key and verify a sender in that Brevo account.
@@ -78,5 +90,7 @@ npm run desktop:dist
 `desktop:prepare` copies the complete installed LibreOffice distribution from `C:\Program Files\LibreOffice` (override with `NDA_LIBREOFFICE_DIR`) into ignored staging files. It downloads the official Microsoft VCLibs x64 runtime for app-local conversion dependencies, preserving component notices and a source manifest. It does not bundle Windows fonts.
 
 Outputs are in the ignored `release` directory. Inspect the packaged application and installer for credentials, user databases, backups and build-machine paths before publication. The build does not publish a GitHub Release automatically. No signing certificate or Brevo API key belongs in the installer.
+
+Run `node scripts/prepare-update-assets.mjs` after `desktop:dist`. It validates the exact installer version, path, size and SHA-512 against `latest.yml`, creates the prerelease channel copy (for example `beta.yml`), and writes SHA-256 checksum files. Publish the installer, `.exe.blockmap`, both metadata files and checksums together. Draft releases are invisible to clients. Beta tags must be published as GitHub prereleases; stable clients must never receive a beta through a falsely marked stable release. The Windows workflow validates these assets and exercises silent updates at a custom path on a disposable runner before attaching them to a draft release.
 
 For local development, `npm run desktop:dev` opens the desktop app. `NDA_DESKTOP_DATA_DIR` can select an isolated test directory. Development and packaged tests must use disposable directories and synthetic email transport rather than the working register.

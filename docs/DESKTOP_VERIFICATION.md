@@ -1,5 +1,14 @@
 # Windows desktop preview verification
 
+## v0.2.0-beta.6 — 9 December 2026
+
+- 224 unit tests and the client/server production build pass. The 66 disposable SQLite integration tests also pass. Coverage includes channel selection, concurrent requests, malformed metadata, altered cached bytes, shutdown/backup ordering, missing backend, failed restart and renderer-reload quarantine.
+- Browser QA with an isolated mock desktop bridge covers check/download/install controls, progress, retry, plaintext release notes and subscription cleanup at desktop and 390px widths.
+- Packaged Windows fixtures exercise the actual trusted IPC, backend shutdown and verified final SQLite backup with synthetic updater/installer processes. Success, cancellation, corrupted cache and installer creation failure preserve records/history; dirty forms block installation. Successful handoff bypasses the normal `app.exit` path. A failed backend restart keeps the window disabled and exits only after confirming backend cleanup. Each fixture records zero email deliveries.
+- Local NSIS compilation and release metadata/hash validation pass. The Windows release workflow additionally tests actual same-directory installation/reinstallation, shortcut targets, opted-out shortcuts, startup registration and personal-data preservation on a disposable runner.
+- A complete personal SQLite backup and private-data/credential fingerprints are retained outside Git. Personal data and keys are excluded from release assets. No extra real email is sent.
+- The synthetic handoff does not claim an end-to-end upgrade from a future public release. Physical reboot, company endpoint policies and a clean Windows VM remain untested. This is an unsigned Windows x64 preview.
+
 ## v0.2.0-beta.5 — 9 December 2026
 
 - 189 unit tests, 66 disposable SQLite integration tests and the production build pass. Ten focused desktop lifecycle tests cover defaults, missing tray, exact startup path/arguments, dirty cancellation, concurrent exit requests, operation races, shutdown failures and serialized preference writes/flush.

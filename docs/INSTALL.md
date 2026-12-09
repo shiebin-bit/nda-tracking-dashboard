@@ -1,10 +1,10 @@
 # NDA Tracker — Windows Installation Guide
 
-This guide applies to the **v0.2.0-beta.5 Windows x64 preview**.
+This guide applies to the **v0.2.0-beta.6 Windows x64 preview**.
 
 ## Install and open
 
-1. Download `NDA-Tracker-Setup-0.2.0-beta.5-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.5).
+1. Download `NDA-Tracker-Setup-0.2.0-beta.6-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.6).
 2. Run the installer, choose an installation folder and finish setup.
 3. Open **NDA Tracker** from the desktop shortcut or Start menu.
 
@@ -29,7 +29,11 @@ Enable **Start with Windows** to start quietly in the tray after signing in. Thi
 
 ## Back up and update
 
-Use **Settings → Desktop workspace → Save complete backup** to save your records, templates and contract files. Save a complete backup before updating. Installing an update preserves your personal data folder.
+Open **Settings → Desktop workspace → Application updates**. Choose **Check for updates**, then **Download update** when a newer version is available. After the download, save your work and choose **Install and restart**. Confirm the native dialog to continue. The app finishes background work and saves a verified complete safety backup before starting the installer. Downloads and installation never start automatically; normal Quit does not install a downloaded update.
+
+Version beta.5 and earlier need one manual installation of beta.6 into the existing application folder to gain these controls. Later releases can be installed from inside the app. This preview checks both beta and stable releases. Internet access to GitHub is required for checking and downloading; a failed check does not stop local work.
+
+Use **Save complete backup** to keep an additional copy of your records, templates and contract files on another approved drive. Installing an update preserves your personal data folder, Windows startup preference and email connection.
 
 Personal data is stored at `%LOCALAPPDATA%\NDA Tracker`. Do not copy the live database file while the application is running; use the complete-backup button instead. The Brevo API key is protected for the current Windows user and is excluded from database backups.
 

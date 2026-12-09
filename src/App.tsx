@@ -48,6 +48,7 @@ export function App(){
     if(ok){recycleRequests.current.delete(key);setNoteDirty(false);setDetail(null);}
   };
   useEffect(()=>{document.documentElement.dataset.ndaDirty=String(dirty||noteDirty);return()=>{delete document.documentElement.dataset.ndaDirty;};},[dirty,noteDirty]);
+  useEffect(()=>{document.documentElement.dataset.ndaBusy=String(busy);return()=>{delete document.documentElement.dataset.ndaBusy;};},[busy]);
   if(!data)return <main className="loading-shell"><img className="loading-logo" src="/ffm-logo.png" alt="FFM"/><h1>NDA Tracker</h1>{fatal?<><p className="error-text">{fatal}</p><p>Restart NDA Tracker. Your saved data remains in your Windows user data folder.</p><button className="button primary" onClick={()=>{setFatal('');void load();}}>Try again</button></>:<p>Connecting to the database…</p>}</main>;
   const selected=data.records.find(r=>r.id===detail);const candidateCount=getCandidates(data.records,today,data.settings.reminderDays).length;
   return <div className={`app-shell ${collapsed?'collapsed':''} ${mobile?'mobile-open':''}`}>
