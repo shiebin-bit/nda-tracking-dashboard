@@ -32,8 +32,13 @@ function Assert-OwnedPath([string] $Target) {
 function Invoke-Setup([switch] $Updated) {
   $arguments = '/S /currentuser '
   if ($Updated) { $arguments = '--updated ' + $arguments }
-  $process = Start-Process -FilePath $installer -ArgumentList "$arguments/D=$installDir" -WindowStyle Hidden -Wait -PassThru
+  Write-Host "Starting installer (update=$Updated), exact directory: $installDir"
+  $process = Start-Process -FilePath $installer -ArgumentList "$arguments/D=$installDir" -WindowStyle Hidden -PassThru
+  # Start-Process -Wait waits for the entire descendant job, including shell
+  # helpers that can outlive NSIS. Wait only for the installer and fail boundedly.
+  if (-not $process.WaitForExit(180000)) { throw "Installer process $($process.Id) did not exit within three minutes." }
   if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)." }
+  Write-Host 'Installer exited successfully; checking files and shortcuts.'
 }
 function Get-ShortcutTarget([string] $Link) {
   if (-not (Test-Path -LiteralPath $Link)) { throw "Shortcut missing: $Link" }
@@ -75,7 +80,12 @@ try {
   Write-Host 'Verified exact install path, shortcuts, packaged feed and preservation of adjacent private data.'
 } finally {
   $uninstaller = Join-Path $installDir 'Uninstall NDA Tracker.exe'
-  if (Test-Path -LiteralPath $uninstaller) { Start-Process -FilePath $uninstaller -ArgumentList '/S /currentuser' -WindowStyle Hidden -Wait | Out-Null }
+  if (Test-Path -LiteralPath $uninstaller) {
+    Write-Host 'Removing the disposable installation.'
+    $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList '/S /currentuser' -WindowStyle Hidden -PassThru
+    if (-not $uninstallProcess.WaitForExit(120000)) { throw 'Disposable uninstaller did not exit within two minutes.' }
+    if ($uninstallProcess.ExitCode -ne 0) { throw "Uninstaller exited with $($uninstallProcess.ExitCode)." }
+  }
   if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'nda-tracker.sqlite'))) { throw 'Uninstall deleted personal data.' }
   if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'desktop-settings.json'))) { throw 'Uninstall deleted desktop preferences.' }
   Remove-ItemProperty -LiteralPath $runKey -Name $runName -Force -ErrorAction SilentlyContinue
