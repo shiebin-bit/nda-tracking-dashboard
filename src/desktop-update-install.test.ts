@@ -43,9 +43,10 @@ describe('downloaded installer validation and launch',()=>{
   it('reverifies immediately before a detached same-directory NSIS launch',async()=>{
     const {artifact}=await installer();const child=new EventEmitter() as EventEmitter&{unref:ReturnType<typeof vi.fn>};child.unref=vi.fn();
     const spawn=vi.fn(()=>{queueMicrotask(()=>child.emit('spawn'));return child;});
-    const result=await launchVerifiedInstaller(artifact,{spawn,installDirectory:'C:\\Program Files\\NDA Tracker'});
-    expect(spawn).toHaveBeenCalledWith(artifact.path,['--updated','/S','--force-run','/D=C:\\Program Files\\NDA Tracker'],{detached:true,stdio:'ignore',windowsHide:true});
-    expect(result.args.at(-1)).toBe('/D=C:\\Program Files\\NDA Tracker');expect(child.unref).toHaveBeenCalledOnce();
+    const installDirectory=path.resolve(tmpdir(),'Program Files','NDA Tracker');
+    const result=await launchVerifiedInstaller(artifact,{spawn,installDirectory});
+    expect(spawn).toHaveBeenCalledWith(artifact.path,['--updated','/S','--force-run',`/D=${installDirectory}`],{detached:true,stdio:'ignore',windowsHide:true});
+    expect(result.args.at(-1)).toBe(`/D=${installDirectory}`);expect(child.unref).toHaveBeenCalledOnce();
   });
 
   it('rejects when Windows reports installer process creation failure',async()=>{
