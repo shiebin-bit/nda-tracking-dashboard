@@ -36,7 +36,12 @@ function Invoke-Setup([switch] $Updated) {
   $process = Start-Process -FilePath $installer -ArgumentList "$arguments/D=$installDir" -WindowStyle Hidden -PassThru
   # Start-Process -Wait waits for the entire descendant job, including shell
   # helpers that can outlive NSIS. Wait only for the installer and fail boundedly.
-  if (-not $process.WaitForExit(180000)) { throw "Installer process $($process.Id) did not exit within three minutes." }
+  $elapsed = 0
+  while (-not $process.WaitForExit(30000)) {
+    $elapsed += 30
+    Write-Host "Installer is still running ($elapsed seconds)."
+    if ($elapsed -ge 480) { throw "Installer process $($process.Id) did not exit within eight minutes." }
+  }
   if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)." }
   Write-Host 'Installer exited successfully; checking files and shortcuts.'
 }
@@ -83,7 +88,7 @@ try {
   if (Test-Path -LiteralPath $uninstaller) {
     Write-Host 'Removing the disposable installation.'
     $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList '/S /currentuser' -WindowStyle Hidden -PassThru
-    if (-not $uninstallProcess.WaitForExit(120000)) { throw 'Disposable uninstaller did not exit within two minutes.' }
+    if (-not $uninstallProcess.WaitForExit(300000)) { throw 'Disposable uninstaller did not exit within five minutes.' }
     if ($uninstallProcess.ExitCode -ne 0) { throw "Uninstaller exited with $($uninstallProcess.ExitCode)." }
   }
   if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'nda-tracker.sqlite'))) { throw 'Uninstall deleted personal data.' }

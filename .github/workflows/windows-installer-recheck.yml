@@ -1,0 +1,28 @@
+name: Recheck existing Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: Successful installer build run in this repository
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade-test:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: nda-tracker-windows-x64
+          path: release
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify exact installer upgrade path and shortcuts
+        shell: pwsh
+        run: ./scripts/test-desktop-installer-upgrade.ps1
