@@ -27,7 +27,7 @@
 
 **Desktop edition:** this source revision targets a standalone Windows x64 installer with a bundled runtime, per-user SQLite database and local PDF conversion. Users download the installer from GitHub Releases rather than cloning the repository or installing Docker. See the [Windows installation and recovery guide](docs/WINDOWS_DESKTOP.md).
 
-Download [NDA Tracker v0.2.0 for Windows x64](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates. Local records, custom templates, signed files and email credentials stay on your computer.
+Download the [latest Windows x64 installer](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/latest) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates. Local records, custom templates, signed files and email credentials stay on your computer.
 
 The previous PostgreSQL/Docker edition is preserved at commit [`f51e672`](https://github.com/shiebin-bit/nda-tracking-dashboard/commit/f51e672). Docker commands in older guides apply to that version. Do not rebuild an existing PostgreSQL deployment from this desktop source before migrating its data.
 
@@ -72,12 +72,22 @@ Users select an NDA or EOI template, prepare documents, generate files and keep 
 | --- | --- |
 | **Overview** | Find agreements needing attention; search, filter, export Excel, and inspect reminder status |
 | **Documents** | Choose a template through New document, prepare drafts, keep signed copies, and confirm NDAs into tracking |
-| **Suppliers** | Maintain internal supplier codes and shared projects; find linked agreements and project documents |
+| **Suppliers** | Check each project's NDA and EOI status, link projects and create missing documents with supplier details filled in |
+| **Projects** | Manage active and archived projects, link suppliers, review signed requirements and filter incomplete suppliers |
 | **Templates** | Import DOCX/PDF, edit text or field positions, preview and publish immutable versions |
 | **Input** | Register, edit, and renew tracking records using the original Excel fields |
 | **History** | Review record changes, imports, renewals, notes, settings changes, and recovery activity |
 | **Settings** | Configure reminder recipients, CC, check time, milestone days, email delivery, and backups |
 | **Recycle bin** | Restore deleted agreements or contracts while retaining their history and files |
+
+## Find and complete project documents
+
+Use **Projects → New project** to enter a name, optional code and description. Select **Add supplier** to include a supplier before either document exists. Existing documents with a supplier and project automatically appear on both checklists.
+
+- **Create NDA** or **Create EOI** opens the matching template picker. Choose the version and review the prefilled supplier and project before saving.
+- Each supplier needs one signed NDA and one signed EOI per project. A draft or uploaded PDF awaiting confirmation earns no credit. Signed documents without a stored PDF remain signed and show a file warning. Multiple signed versions of the same type count once.
+- **Archive** removes a project from new document choices. Existing documents, tracking and reminders stay intact. **Restore** makes the project available again.
+- Press **Ctrl+K** or use the search button to find a supplier, project, document or agreement by name or reference. Use the arrow keys and Enter to open a result, or Esc to dismiss search.
 
 ## Workspace Preview
 

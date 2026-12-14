@@ -419,6 +419,7 @@ async function insertContract(
   if (type === 'eoi' && (!options.supplierId || !options.projectId)) {
     throw badRequest('EOI documents require a supplier and project.', 'document_association_required');
   }
+  await requireActiveProject(client,options.projectId);
   const pin = await validateTemplatePin(client,options.pinnedTemplateId,type,options.templateFamilyId??null);
   const result = await client.query(
     `INSERT INTO contract(id,version,status,"values",linked_nda_id,linked_nda_historical_id,document_type,
@@ -639,28 +640,7 @@ export class PgContractStore {
   }
 
   async listContracts(): Promise<ContractListItem[]> {
-    const result = await this.pool.query(`SELECT c.*,n.id linked_nda_active_id,n.deleted_at linked_nda_deleted_at,
-      (SELECT count(*) FROM contract_signed_file sf WHERE sf.contract_id=c.id) signed_file_count,
-      (c.document_type='nda' AND c.supplier_id IS NOT NULL AND c.project_id IS NOT NULL AND NOT EXISTS(
-        SELECT 1 FROM contract eoi WHERE eoi.document_type='eoi' AND eoi.status='signed'
-          AND eoi.deleted_at IS NULL AND eoi.supplier_id=c.supplier_id AND eoi.project_id=c.project_id)) signed_eoi_missing
-      FROM contract c LEFT JOIN nda_record n ON n.id=c.linked_nda_id AND n.deleted_at IS NULL
-      WHERE c.deleted_at IS NULL ORDER BY c.updated_at DESC,c.id DESC`);
-    const rows:Record<string,any>[]=[];
-    for(const row of result.rows){
-      const latest=(await this.pool.query(`SELECT cv.*,(SELECT item.job_id FROM document_job_item item WHERE item.version_id=cv.id ORDER BY item.created_at DESC,item.id DESC LIMIT 1) job_id FROM contract_version cv WHERE cv.contract_id=$1 ORDER BY cv.ordinal DESC LIMIT 1`,[row.id])).rows[0];
-      if(!latest){rows.push(row);continue;}
-      const custom=normalizeCustomValues(row.custom_values);
-      if(row.project_id){const project=(await this.pool.query('SELECT name,description FROM project WHERE id=$1 AND deleted_at IS NULL',[row.project_id])).rows[0];if(project){custom.project_name=String(project.name??'');custom.project_description=String(project.description??'');}}
-      rows.push({...row,latest_generation_id:latest.id,latest_generation_ordinal:latest.ordinal,
-        latest_generation_job_id:latest.job_id??null,latest_generation_complete:latest.pdf_artifact_id!==null,
-        latest_generation_matches_draft:stable(normalizeContractValues(latest.values_snapshot))===stable(normalizeContractValues(row.values))
-          &&stable(normalizeCustomValues(latest.custom_values_snapshot))===stable(custom)
-          &&(!row.pinned_template_id||latest.template_id===row.pinned_template_id)
-          &&(latest.project_id_snapshot??null)===(row.project_id??null)
-          &&(latest.template_family_id_snapshot??null)===(row.template_family_id??null)});
-    }
-    return rows.map(mapContractListItem);
+    return listDocumentSummaries(this.pool);
   }
 
   async recycledContracts(): Promise<RecycledContract[]> {
@@ -766,6 +746,7 @@ export class PgContractStore {
       };
       if (options.documentType !== (row.document_type ?? 'nda')) throw conflict('Document type cannot be changed after a draft is created.', 'document_type_immutable');
       await validateAssociations(client,options);
+      if(options.projectId!==row.project_id||options.supplierId!==row.supplier_id)await requireActiveProject(client,options.projectId);
       const pin=await validateTemplatePin(client,Object.hasOwn(input,'pinnedTemplateId')?input.pinnedTemplateId:
         (options.templateFamilyId===row.template_family_id?row.pinned_template_id:null),options.documentType,options.templateFamilyId);
       const customValues = Object.hasOwn(input,'customValues') ? normalizeCustomValues(input.customValues) : normalizeCustomValues(row.custom_values);
@@ -1216,5 +1197,41 @@ export class PgContractStore {
       await addActivity(client, id, 'signed-confirmed', { versionId: input.versionId, recordId });
       return { contract: mapContract({ ...row, ...updated.rows[0] }), recordId, revision };
     }));
+  }
+}
+
+// Keep template bytes and generated artifacts out of list and search queries.
+export async function listDocumentSummaries(client:Pick<PoolClient,'query'>):Promise<ContractListItem[]>{
+  const result=await client.query(`SELECT c.*,n.id linked_nda_active_id,n.deleted_at linked_nda_deleted_at,
+    (SELECT count(*) FROM contract_signed_file sf WHERE sf.contract_id=c.id) signed_file_count,
+    (c.document_type='nda' AND c.supplier_id IS NOT NULL AND c.project_id IS NOT NULL AND NOT EXISTS(
+      SELECT 1 FROM contract eoi WHERE eoi.document_type='eoi' AND eoi.status='signed'
+        AND eoi.deleted_at IS NULL AND eoi.supplier_id=c.supplier_id AND eoi.project_id=c.project_id)) signed_eoi_missing,
+    cv.id latest_generation_id,cv.ordinal latest_generation_ordinal,cv.pdf_artifact_id,
+    cv.template_id,cv.project_id_snapshot,cv.template_family_id_snapshot,cv.values_snapshot,cv.custom_values_snapshot,
+    p.name project_name,p.description project_description,
+    (SELECT item.job_id FROM document_job_item item WHERE item.version_id=cv.id ORDER BY item.created_at DESC,item.id DESC LIMIT 1) latest_generation_job_id
+    FROM contract c LEFT JOIN nda_record n ON n.id=c.linked_nda_id AND n.deleted_at IS NULL
+    LEFT JOIN project p ON p.id=c.project_id AND p.deleted_at IS NULL
+    LEFT JOIN contract_version cv ON cv.id=(SELECT v.id FROM contract_version v WHERE v.contract_id=c.id ORDER BY v.ordinal DESC LIMIT 1)
+    WHERE c.deleted_at IS NULL ORDER BY c.updated_at DESC,c.id DESC`);
+  return result.rows.map(row=>{
+    if(row.latest_generation_id){
+      const custom=normalizeCustomValues(row.custom_values);
+      if(row.project_name!=null){custom.project_name=row.project_name;custom.project_description=row.project_description??'';}
+      row.latest_generation_complete=row.pdf_artifact_id!==null;
+      row.latest_generation_matches_draft=stable(normalizeContractValues(row.values_snapshot))===stable(normalizeContractValues(row.values))
+        &&stable(normalizeCustomValues(row.custom_values_snapshot))===stable(custom)
+        &&(!row.pinned_template_id||row.template_id===row.pinned_template_id)
+        &&(row.project_id_snapshot??null)===(row.project_id??null)
+        &&(row.template_family_id_snapshot??null)===(row.template_family_id??null);
+    }
+    return mapContractListItem(row);
+  });
+}
+
+async function requireActiveProject(client:PoolClient,id:string|null|undefined){
+  if(id&&!(await client.query("SELECT 1 FROM project WHERE id=$1 AND status='active' AND deleted_at IS NULL",[id])).rows.length){
+    throw badRequest('Choose an active project or restore the archived project first.','project_unavailable');
   }
 }

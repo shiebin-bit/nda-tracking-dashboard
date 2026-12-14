@@ -1,0 +1,114 @@
+.global-trigger{display:flex;align-items:center;gap:9px;min-height:34px;background:#fff;color:var(--muted);border:1px solid #d0d7d1;border-radius:5px;padding:4px 9px;font-size:12px;margin-left:auto;width:min(25vw,300px)}
+.global-trigger kbd{font:11px "Segoe UI",sans-serif;border-radius:3px;border:1px solid var(--border);padding:2px 5px;background:var(--canvas);margin-left:auto}
+.global-trigger:hover,.lookup-input:focus-within{border-color:var(--teal)}
+.lookup-body{display:grid;gap:12px;min-height:0;padding:18px 24px;overflow:auto}
+.lookup-input{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:4px;padding:0 12px;min-height:44px}
+.lookup-input input{width:100%;min-width:0;border:0;background:none;outline:none;padding:12px 0;font-size:15px}
+.lookup-body p,.project-footnote,.project-empty,.supplier-checklist .project-actions p,.project-unlinked p{font-size:12px;line-height:1.65;color:var(--muted);margin:0}
+.lookup-results{overflow:auto;max-height:43vh;overscroll-behavior:contain}
+.lookup-results button,.project-doc{display:flex;align-items:center;gap:12px;justify-content:space-between;width:100%;border-top:1px solid var(--border);padding:13px 10px;text-align:left;font-size:13px}
+.lookup-results button>span:first-of-type{flex:1}
+.lookup-results svg{flex-shrink:0}
+.lookup-results button[aria-selected=true],.project-list button[aria-pressed=true]{background:var(--accent-wash);box-shadow:inset 3px 0 var(--teal)}
+.lookup-results button:hover,.project-doc:hover,.project-list button:hover{background:#f2f4f1}
+.lookup-kind,.lookup-results small,.project-list small,.checklist-row small{font-size:12px;line-height:1.5;color:var(--muted);display:block;margin-top:3px;font-weight:400}
+.lookup-kind{text-transform:capitalize}
+.projects-workspace{display:grid;grid-template-columns:minmax(260px,28%) minmax(0,1fr);align-items:start;gap:20px}
+.projects-workspace .panel,.supplier-checklist{min-width:0;overflow:hidden}
+.projects-workspace :is(h2,h3,p,button),.supplier-checklist :is(h2,h3,p,button),.lookup-body button{overflow-wrap:anywhere}
+.project-directory{padding:18px 0;position:sticky;top:16px}
+.project-directory .project-actions,.project-directory .project-tabs{margin:0 16px}
+.project-directory .supplier-search{margin:16px}
+.project-actions,.project-heading,.project-buttons,.project-progress,.project-filter,.checklist-score{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.project-actions,.project-heading{justify-content:space-between}
+.project-actions h2{font-size:19px;line-height:1.35;margin:0}
+.project-actions h2 small{font-size:13px;font-weight:400;color:var(--muted)}
+.project-actions .eyebrow{margin:0 0 5px;display:block}
+.project-actions .button,.project-heading .button{padding:8px 12px;font-size:13px;min-height:38px}
+.project-buttons{gap:7px}
+.project-tabs{display:flex;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border)}
+.project-tabs button{font-size:12px;font-weight:600;color:var(--muted);text-transform:capitalize;padding:9px 3px;border-bottom:2px solid transparent}
+.project-tabs button[aria-pressed=true]{color:var(--teal);border-color:currentColor}
+.project-tabs button:hover{color:var(--teal)}
+.project-list{max-height:calc(100vh - 338px);min-height:46px;overflow:auto}
+.project-list button{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px;text-align:left;padding:14px 18px;font-size:13px}
+.project-list button>span:last-child{font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted)}
+.project-overview,.supplier-checklist{padding:22px}
+.project-overview h2{font-size:23px}
+.project-overview h3,.project-heading h3{font-size:16px;margin:0}
+.project-description{white-space:pre-wrap;line-height:1.6;font-size:13px;color:var(--muted);max-height:180px;overflow:auto}
+.project-heading{border-top:1px solid var(--border);margin:20px 0 12px;padding-top:20px}
+.project-progress{font-size:13px;gap:8px;margin-top:10px}
+.project-progress progress{height:8px;width:120px;border:none;border-radius:6px;overflow:hidden;accent-color:#266a57}
+.project-progress progress::-webkit-progress-bar{background:#e3e9e6}
+.project-progress progress::-webkit-progress-value{background:#266a57}
+.project-progress small{color:var(--muted);font-size:12px}
+.project-directory .project-empty{padding:0 16px}
+.project-overview .project-empty,.supplier-checklist .project-empty{display:block;margin:10px 0}
+.project-filter{font-size:12px;gap:6px;margin:14px 0}
+.project-filter input{margin:0;accent-color:var(--teal)}
+.checklist-head,.checklist-row{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr)) 74px;gap:12px;border-bottom:1px solid var(--border);align-items:center;padding:15px 10px;font-size:13px}
+.checklist-head{background:#f5f6f3;font-weight:600;color:var(--muted);font-size:12px;padding-block:11px}
+.checklist-name{text-align:left;padding:0;line-height:1.5}
+.checklist-name:hover,.requirement-link:hover span,.requirement-add:hover{text-decoration:underline}
+.checklist-score{gap:1px;font-variant-numeric:tabular-nums}
+.requirement-add,.requirement-link{display:flex;align-items:center;gap:5px;font-size:12px;text-align:left;line-height:1.4;padding:4px 0;font-weight:600}
+.requirement-add{color:var(--teal);min-height:38px}
+.requirement-link{color:var(--amber)}
+.requirement-link svg,.requirement-add svg{flex-shrink:0}
+.requirement-link.signed{color:#266a57}
+.requirement-link.draft{color:var(--muted)}
+.requirement-link small{font-size:11px;font-variant-numeric:tabular-nums}
+.project-footnote,.supplier-checklist .project-checklist{margin-top:14px}
+.project-unlinked{border-top:1px solid var(--border);margin-top:20px;padding-top:18px}
+.project-unlinked p{margin-bottom:10px}
+.project-form{display:grid;gap:18px;min-width:0}
+.project-form:has(.searchable-select){min-height:min(320px,53vh);align-content:start}
+.project-form .searchable-select-popup ul{max-height:min(165px,25vh)}
+.project-form .searchable-select-control input{border:1px solid #cbd3ce;border-radius:4px;height:44px;padding-left:12px}
+@media(max-height:770px){.sidebar .nav-item{min-height:38px;margin-block:1px}.sidebar nav{overflow-y:auto;min-height:0}}
+@media(max-width:1160px){
+  .projects-workspace{grid-template-columns:245px minmax(0,1fr);gap:14px}
+  .project-overview,.supplier-checklist{padding:16px}
+  .checklist-head,.checklist-row{gap:8px;padding-inline:4px}
+  .project-directory .project-actions h2{font-size:16px}
+  .project-directory .project-actions .button{padding-inline:8px;font-size:12px}
+}
+@media(max-width:980px){
+  .global-trigger{width:auto}.global-trigger kbd{display:none}
+  .projects-workspace{grid-template-columns:minmax(0,1fr)}
+  .project-directory{position:static;padding-bottom:8px}
+  .project-list{max-height:172px}
+}
+@media(max-width:700px){
+  .global-trigger{justify-content:center;min-width:36px;margin-left:auto}
+  .global-trigger span,.lookup-help,.checklist-head{display:none}
+  .lookup-body{padding:14px;gap:8px}
+  .lookup-results button{padding-inline:7px;gap:7px}
+  .lookup-kind{font-size:10px}
+  .project-tabs{gap:7px}
+  .project-tabs button{padding:10px 2px}
+  .checklist-row{grid-template-columns:1fr 1fr;gap:10px;padding:14px 0;border-top:1px solid var(--border);border-bottom:0}
+  .checklist-score{grid-column:2;grid-row:1;justify-content:flex-end}
+  .requirement:before{content:attr(data-label);font-weight:600;color:var(--muted);font-size:11px}
+  .requirement button{min-height:40px}
+  .project-overview h2{font-size:20px}
+  .project-list{max-height:140px}
+  .project-doc{align-items:start;flex-direction:column}
+}
+
+@media(max-width:700px){
+  #main[data-page=projects] .subtitle{display:none}
+  #main[data-page=projects] .page-heading{margin-bottom:12px}
+  .project-directory .supplier-search{margin:10px 16px 4px}
+  .project-directory{padding-top:12px}
+  .project-list button{padding:10px 16px}
+  .project-overview .project-actions{gap:8px}
+  .project-overview .project-heading{margin-top:14px;padding-top:14px}
+  .project-progress progress{width:76px}
+  .project-buttons .button,.project-heading .button{font-size:12px;padding:7px 9px}
+}
+@media(max-width:400px){
+  .topbar .saved span{display:none}
+  .lookup-body .project-tabs{gap:4px}
+}

@@ -165,7 +165,9 @@ Neither endpoint sends mail or generates a contract.
 | GET / POST | `/suppliers` | `{suppliers}` / create `{supplier}` |
 | GET / PATCH | `/suppliers/:id` | Detail with agreement/document links / update `{supplier}` |
 | GET / POST | `/projects` | `{projects}` / create `{project}` |
-| PATCH | `/projects/:id` | Update `{project}` |
+| PATCH | `/projects/:id` | Update name, optional code, description or status (active / archived) with `expectedVersion` |
+| PATCH | `/projects/:id/suppliers/:supplierId` | Set explicit membership with `{linked,expectedVersion}`. Returns the updated project. An active linked document prevents removal. |
+| GET | `/workspace-index` | Projects, supplier codes and names, explicit memberships and active document summaries. No file bytes, email credentials or template bodies. |
 | POST | `/suppliers/:id/assignments` | Explicit versioned agreement/document group assignment |
 | PATCH | `/records/:id/supplier` | `{supplierId, expectedVersion}`; state envelope and History |
 

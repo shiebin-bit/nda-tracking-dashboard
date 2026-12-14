@@ -8,8 +8,11 @@ import {
   SQLITE_LEGACY_USER_VERSION,
   SQLITE_MIGRATION_SQL_V2,
   SQLITE_MIGRATION_SQL_V3,
+  SQLITE_MIGRATION_SQL_V4,
   SQLITE_MIGRATION_V3,
   SQLITE_SCHEMA_V2,
+  SQLITE_SCHEMA_V3,
+  SQLITE_MIGRATION_V4,
   SQLITE_SCHEMA,
   SQLITE_MIGRATION_V1,
   SQLITE_MIGRATION_V2,
@@ -82,7 +85,7 @@ function expectedSchemaSignature(version:number):string{
     const database=new DatabaseSync(':memory:');
     try{
       registerFunctions(database);
-      database.exec(version===1?SQLITE_SCHEMA_V1:version===2?SQLITE_SCHEMA_V2:SQLITE_SCHEMA);
+      database.exec(version===1?SQLITE_SCHEMA_V1:version===2?SQLITE_SCHEMA_V2:version===3?SQLITE_SCHEMA_V3:SQLITE_SCHEMA);
       signatures.set(version,schemaSignature(database));
     }finally{database.close();}
   }
@@ -101,7 +104,7 @@ function validateWorkspace(database:DatabaseSync,version:number):void{
   if(database.prepare('PRAGMA foreign_key_check').all().length)throw new Error('The NDA Tracker workspace has broken document references. Restore a verified backup before upgrading.');
   if(schemaSignature(database)!==expectedSchemaSignature(version))throw new Error('This NDA Tracker workspace has an unsupported or modified database schema.');
   const markers=database.prepare('SELECT name FROM schema_migration ORDER BY name').all().map(row=>row.name);
-  const expected=[SQLITE_MIGRATION_V1,SQLITE_MIGRATION_V2,SQLITE_MIGRATION_V3].slice(0,version);
+  const expected=[SQLITE_MIGRATION_V1,SQLITE_MIGRATION_V2,SQLITE_MIGRATION_V3,SQLITE_MIGRATION_V4].slice(0,version);
   if(markers.length!==version||markers.some((name,i)=>name!==expected[i]))throw new Error('This NDA Tracker workspace has unsupported migration markers.');
   if(version===1)return;
   const settings=database.prepare('SELECT id,revision,filename_fields FROM document_settings').all();
@@ -116,7 +119,7 @@ function migrationBackupPath(databasePath:string):string{
   const stem=basename(databasePath,extension).replace(/[^A-Za-z0-9._-]/g,'_')||'workspace';
   const directory=join(dirname(databasePath),'backups','migrations');
   mkdirSync(directory,{recursive:true});
-  return join(directory,`${stem}-pre-v3-${stamp}-${randomUUID().slice(0,8)}.sqlite`);
+  return join(directory,`${stem}-pre-v4-${stamp}-${randomUUID().slice(0,8)}.sqlite`);
 }
 
 function saveMigrationSafetyBackup(database:DatabaseSync,databasePath:string,sourceVersion:number):void{
@@ -160,7 +163,7 @@ export class Pool{
     const version=Object.values(this.database.prepare('PRAGMA user_version').get()!)[0];
     const tables=this.database.prepare("SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").all();
     const empty=!tables.length&&applicationId===0&&version===0;
-    const legacy=tables.length>0&&applicationId===SQLITE_APPLICATION_ID&&(version===SQLITE_LEGACY_USER_VERSION||version===2);
+    const legacy=tables.length>0&&applicationId===SQLITE_APPLICATION_ID&&(version===SQLITE_LEGACY_USER_VERSION||version===2||version===3);
     const current=tables.length>0&&applicationId===SQLITE_APPLICATION_ID&&version===SQLITE_USER_VERSION;
     if(!empty&&!legacy&&!current){this.database.close();throw new Error('This is not a supported NDA Tracker workspace version. Use a compatible installer or restore a supported backup.');}
     registerFunctions(this.database);
@@ -172,7 +175,8 @@ export class Pool{
         this.database.exec('BEGIN IMMEDIATE');
         if(empty)this.database.exec(SQLITE_SCHEMA_V1+' PRAGMA application_id='+SQLITE_APPLICATION_ID);
         if(empty||version===1)this.database.exec(SQLITE_MIGRATION_SQL_V2);
-        this.database.exec(SQLITE_MIGRATION_SQL_V3+' PRAGMA user_version='+SQLITE_USER_VERSION);
+        if(empty||version===1||version===2)this.database.exec(SQLITE_MIGRATION_SQL_V3);
+        this.database.exec(SQLITE_MIGRATION_SQL_V4+' PRAGMA user_version='+SQLITE_USER_VERSION);
         validateWorkspace(this.database,SQLITE_USER_VERSION);
         this.database.exec('COMMIT');
       }

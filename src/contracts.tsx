@@ -1,3 +1,4 @@
+import type {DraftContext} from './supplier-types';
 import {NewDocumentDialog} from './new-document';
 import {SearchableSelect} from './searchable-select';
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -22,11 +23,11 @@ const running=(job:DocumentJob)=>['queued','running'].includes(job.status);
 const automaticSources=new Set([...Object.keys(templateData(createFfmContractDefaults())),'project_name','project_description']);
 const automaticTemplateField=(field:TemplateFieldDefinition)=>automaticSources.has(field.source??field.key);
 const customFieldKey=(field:TemplateFieldDefinition)=>field.source??field.key;
-type Props={records:NdaRecord[];openContractId:string|null;onContractOpened:()=>void;onDirty:(dirty:boolean)=>void;onTracked:()=>void;onEditRecord:(record:NdaRecord)=>void;confirm:(message:string)=>Promise<boolean>};
+type Props={initialDraft?:DraftContext;records:NdaRecord[];openContractId:string|null;onContractOpened:()=>void;onDirty:(dirty:boolean)=>void;onTracked:()=>void;onEditRecord:(record:NdaRecord)=>void;confirm:(message:string)=>Promise<boolean>};
 type DraftMeta={documentType:DocumentType;supplierId:string|null;projectId:string|null;templateFamilyId:string|null;pinnedTemplateId:string|null;customValues:Record<string,string>};
 const emptyMeta=(documentType:DocumentType='nda'):DraftMeta=>({documentType,supplierId:null,projectId:null,templateFamilyId:null,pinnedTemplateId:null,customValues:{}});
 
-export function ContractsPage({records,openContractId,onContractOpened,onDirty,onTracked,onEditRecord,confirm}:Props){
+export function ContractsPage({initialDraft,records,openContractId,onContractOpened,onDirty,onTracked,onEditRecord,confirm}:Props){
   const [contracts,setContracts]=useState<ContractListItem[]>([]);
   const [publishedTemplates,setPublishedTemplates]=useState<ContractTemplate[]>([]);
   const [pendingSupplier,setPendingSupplier]=useState<Supplier|null>(null);
@@ -39,7 +40,8 @@ export function ContractsPage({records,openContractId,onContractOpened,onDirty,o
   const [jobs,setJobs]=useState<DocumentJob[]>([]);const [activeJob,setActiveJob]=useState<DocumentJob|null>(null);
   const [differences,setDifferences]=useState<TrackingDifference[]>([]);
   const [error,setError]=useState('');const [errorCode,setErrorCode]=useState('');const [notice,setNotice]=useState('');const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
-  const [newDocumentOpen,setNewDocumentOpen]=useState(false);
+  const [prefill,setPrefill]=useState(initialDraft);
+  const [newDocumentOpen,setNewDocumentOpen]=useState(!!initialDraft);
   const [projectOpen,setProjectOpen]=useState(false);const [newProjectName,setNewProjectName]=useState('');const [newProjectDescription,setNewProjectDescription]=useState('');
   const [importOpen,setImportOpen]=useState(false);const [sourceOpen,setSourceOpen]=useState(false);const [sourceId,setSourceId]=useState('');
   const [previewId,setPreviewId]=useState('');const [signOpen,setSignOpen]=useState(false);const [signedDate,setSignedDate]=useState('');const [signedPic,setSignedPic]=useState('');
@@ -59,7 +61,7 @@ export function ContractsPage({records,openContractId,onContractOpened,onDirty,o
   const act=async<T,>(action:()=>Promise<T>):Promise<T|undefined>=>{setBusy(true);setError('');setErrorCode('');setDifferences([]);setNotice('');try{return await action();}catch(e){setError(e instanceof Error?e.message:'The action could not be completed.');setErrorCode(e instanceof ApiError?e.code:'');setDifferences(trackingDifferences(e));return undefined;}finally{setBusy(false);}};
   const apply=async(contract:Contract)=>{const result=await contractsApi.detail(contract.id);const nextMeta:DraftMeta={documentType:result.contract.documentType,supplierId:result.contract.supplierId,projectId:result.contract.projectId,templateFamilyId:result.contract.templateFamilyId,
     pinnedTemplateId:result.contract.pinnedTemplateId??result.contract.versions.find(v=>v.id===result.contract.signedVersionId)?.templateId??null,customValues:clone(result.contract.customValues)};setDetail(result.contract);setValues(clone(result.contract.values));setMeta(nextMeta);setBaseline(JSON.stringify({values:result.contract.values,meta:nextMeta}));setEditVersion(result.contract.version);setEditing(true);setPreviewId('');setError('');setErrorCode('');setValidationMode(null);return result.contract;};
-  useEffect(()=>{if(!openContractId||loading||editing)return;const target=contracts.find(contract=>contract.id===openContractId);if(target){void act(async()=>{await apply(target);onContractOpened();});}},[openContractId,loading,contracts]);
+  useEffect(()=>{if(!openContractId||loading||editing)return;const target=contracts.find(contract=>contract.id===openContractId);if(target){void act(async()=>{await apply(target);onContractOpened();});}else{setError('This document is no longer available.');onContractOpened();}},[openContractId,loading,contracts]);
   const leave=async()=>!dirty||await confirm('Discard unsaved contract changes?');
   const open=async(contract:Contract)=>{if(!await leave())return;const result=await act(()=>apply(contract));if(result)window.scrollTo(0,0);};
   const openUpload=async(contract:Contract)=>{if(!await leave())return;await act(async()=>setUploadTarget(await apply(contract)));};
@@ -70,7 +72,17 @@ export function ContractsPage({records,openContractId,onContractOpened,onDirty,o
     finally{setBusy(false);}
   };
   const newDraft=async(documentType:DocumentType='nda',familyId?:string,templateId?:string)=>{if(!await leave())return;const initial=documentType==='eoi'?createEoiDefaults():createFfmContractDefaults();const nextMeta=emptyMeta(documentType);const matching=families.find(f=>f.documentType===documentType&&f.active&&f.publishedTemplateId);nextMeta.templateFamilyId=familyId??matching?.id??null;
-    window.scrollTo(0,0);nextMeta.pinnedTemplateId=templateId??families.find(f=>f.id===nextMeta.templateFamilyId)?.publishedTemplateId??null;setNewDocumentOpen(false);setDetail(null);setValues(initial);setMeta(nextMeta);setBaseline(JSON.stringify({values:initial,meta:nextMeta}));setEditVersion(0);setEditing(true);setPreviewId('');setError('');setNotice('');setValidationMode(null);};
+    if(prefill){
+      const supplier=suppliers.find(s=>s.id===prefill.supplierId);
+      const project=projects.find(p=>p.id===prefill.projectId&&p.status==='active');
+      if(!supplier||!project||documentType!==prefill.documentType){
+        setNewDocumentOpen(false);setPrefill(undefined);setError('The supplier or project is no longer available. Refresh and try again.');return;
+      }
+      nextMeta.supplierId=supplier.id;nextMeta.projectId=project.id;
+      initial.recipient={...initial.recipient,name:supplier.companyName,registrationNumber:supplier.registrationNumber,address:supplier.address,contact:{...supplier.contact}};
+      setPrefill(undefined);
+    }
+    window.scrollTo(0,0);nextMeta.pinnedTemplateId=templateId??families.find(f=>f.id===nextMeta.templateFamilyId)?.publishedTemplateId??null;setNewDocumentOpen(false);setDetail(null);setValues(initial);setMeta(nextMeta);setBaseline(prefill?'':JSON.stringify({values:initial,meta:nextMeta}));setEditVersion(0);setEditing(true);setPreviewId('');setError('');setNotice('');setValidationMode(null);};
   const familyVersions=publishedTemplates.filter(template=>template.familyId===meta.templateFamilyId||
     (detail?.status==='signed'&&template.id===meta.pinnedTemplateId));
   const currentTemplate=meta.pinnedTemplateId?familyVersions.find(template=>template.id===meta.pinnedTemplateId):familyVersions.find(template=>template.active);
@@ -182,7 +194,9 @@ export function ContractsPage({records,openContractId,onContractOpened,onDirty,o
         {detail&&detail.activity.length>0&&<details className="contract-activity"><summary>Contract activity ({detail.activity.length})</summary><ol>{detail.activity.map(a=><li key={a.id}><strong>{a.type.replaceAll('-',' ').replaceAll('_',' ')}</strong><small>{time(a.createdAt)} · {a.actor}</small></li>)}</ol></details>}
       </aside></div>
     </>}
-    {newDocumentOpen&&<NewDocumentDialog families={families} templates={publishedTemplates} onChoose={(family,templateId)=>void newDraft(family.documentType,family.id,templateId)} onClose={()=>setNewDocumentOpen(false)}/>}
+    {newDocumentOpen&&!loading&&<NewDocumentDialog
+      context={prefill?[suppliers.find(s=>s.id===prefill.supplierId)?.companyName,projects.find(p=>p.id===prefill.projectId)?.name].filter(Boolean).join(' · '):undefined}
+      families={prefill?families.filter(f=>f.documentType===prefill.documentType):families} templates={publishedTemplates} onChoose={(family,templateId)=>void newDraft(family.documentType,family.id,templateId)} onClose={()=>{setNewDocumentOpen(false);setPrefill(undefined);}}/>}
     {projectOpen&&<Modal title="New project" onClose={()=>!busy&&setProjectOpen(false)}><div className="dialog-body"><label className="field">Project name<input autoFocus value={newProjectName} onChange={e=>setNewProjectName(e.target.value)}/></label><label className="field">Description<textarea rows={3} value={newProjectDescription} onChange={e=>setNewProjectDescription(e.target.value)}/></label></div><div className="dialog-actions"><button className="button secondary" disabled={busy} onClick={()=>setProjectOpen(false)}>Cancel</button><button className="button primary" disabled={busy||!newProjectName.trim()} onClick={()=>void act(async()=>{const input={projectCode:'',name:newProjectName.trim(),description:newProjectDescription.trim()};const {project}=await suppliersApi.createProject(input,requestId('project',input));setProjects(old=>[...old,project]);setMeta(old=>({...old,projectId:project.id}));setProjectOpen(false);setNewProjectName('');setNewProjectDescription('');})}>Create project</button></div></Modal>}
     {sourceOpen&&<Modal title="Use a tracking record" onClose={()=>!busy&&setSourceOpen(false)}><div className="dialog-body"><p>Copy the saved details into a linked draft. Generating files will not change the tracking record or its reminder status.</p><label className="field">Agreement<select value={sourceId} onChange={e=>setSourceId(e.target.value)}><option value="">Choose an agreement</option>{records.map(r=><option key={r.id} value={r.id}>{r.reference} · {String(r.fields.Recipient||'Unnamed')} · #{String(r.fields['No.']??'')} · {String(r.fields['Date of Agreement']||'No date')}</option>)}</select></label></div><div className="dialog-actions"><button className="button secondary" disabled={busy} onClick={()=>setSourceOpen(false)}>Cancel</button><button className="button primary" disabled={busy||!sourceId} onClick={()=>void startFromRecord()}>Open linked draft</button></div></Modal>}
     {uploadTarget&&<SignedCopyUploadDialog contract={uploadTarget} onClose={()=>setUploadTarget(null)} onSave={saveSignedCopy} onGenerate={()=>{setUploadTarget(null);setNotice('Complete the details, then use Generate Word & PDF.');}} confirm={confirm}/>}

@@ -1,3 +1,5 @@
+import {listDocumentSummaries} from './contract-store.js';
+import type {WorkspaceIndex,IndexedDocument} from '../src/supplier-types.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from './db.js';
 import type { Project, ProjectStatus, Supplier, SupplierAssignmentInput, SupplierAssignmentItem, SupplierAssignmentResult, SupplierDetails } from '../src/supplier-types.js';
@@ -249,6 +251,44 @@ export class PgSupplierStore {
       return mapSupplier(result.rows[0]);}); } catch(error){ uniqueError(error,'Supplier ID'); }
   }
 
+  async workspaceIndex():Promise<WorkspaceIndex>{
+    return withTransaction(this.pool,async client=>{
+      const projects=(await client.query('SELECT * FROM project WHERE deleted_at IS NULL ORDER BY status,lower(name),id')).rows.map(mapProject);
+      const suppliers=(await client.query('SELECT id,supplier_code,company_name FROM supplier WHERE deleted_at IS NULL ORDER BY lower(company_name),supplier_code')).rows
+        .map(s=>({id:s.id,supplierCode:s.supplier_code,companyName:s.company_name}));
+      const members=(await client.query('SELECT project_id,supplier_id FROM project_supplier')).rows
+        .map(m=>({projectId:m.project_id,supplierId:m.supplier_id}));
+      const documents=(await listDocumentSummaries(client)).map((c):IndexedDocument=>({
+        id:c.id,reference:c.reference,documentType:c.documentType,recipient:c.values.recipient.name,
+        supplierId:c.supplierId,projectId:c.projectId,updatedAt:c.updatedAt,
+        stage:c.status==='signed'?(c.currentSignedFileId?'signed':'signed-missing-file'):
+          c.currentSignedFileId?'awaiting-confirmation':!c.latestGeneration?.matchesDraft?'draft':
+          c.latestGeneration.complete?'awaiting-copy':'pdf-incomplete',
+      }));
+      return {projects,suppliers,members,documents};
+    });
+  }
+
+  async setMembership(projectId:string,supplierId:string,input:unknown):Promise<Project>{
+    if(!isPlainObject(input)||typeof input.linked!=='boolean')throw badRequest('Choose whether to link this supplier.');
+    const expected=assertExpectedVersion(input.expectedVersion);
+    return withTransaction(this.pool,async client=>{
+      const project=(await client.query('SELECT * FROM project WHERE id=$1 AND deleted_at IS NULL',[projectId])).rows[0];
+      if(!project)throw notFound('Project was not found.');
+      if(project.version!==expected)throw conflict('Project changed. Refresh and try again.','version_conflict');
+      if(project.status!=='active')throw conflict('Restore the archived project before changing suppliers.','project_archived');
+      await requireSupplier(client,supplierId);
+      const ids=[projectId,supplierId];
+      if(!input.linked&&(await client.query('SELECT 1 FROM contract WHERE project_id=$1 AND supplier_id=$2 AND deleted_at IS NULL LIMIT 1',ids)).rowCount){
+        throw conflict('This supplier has documents in this project. Reassign those documents before unlinking.','supplier_has_documents');
+      }
+      const sql=input.linked?'INSERT OR IGNORE INTO project_supplier(project_id,supplier_id) VALUES($1,$2)':
+        'DELETE FROM project_supplier WHERE project_id=$1 AND supplier_id=$2';
+      if(!(await client.query(sql,ids)).rowCount)return mapProject(project);
+      return mapProject((await client.query('UPDATE project SET version=version+1,updated_at=now() WHERE id=$1 RETURNING *',[projectId])).rows[0]);
+    });
+  }
+
   async listProjects(): Promise<Project[]> {
     const result=await this.pool.query('SELECT * FROM project WHERE deleted_at IS NULL ORDER BY status,lower(name),id');
     return result.rows.map(mapProject);
@@ -267,6 +307,7 @@ export class PgSupplierStore {
     try{return await withTransaction(this.pool,async client=>{const current=await client.query('SELECT * FROM project WHERE id=$1 AND deleted_at IS NULL',[id]);
       if(!current.rows[0])throw notFound('Project was not found.');
       if(current.rows[0].version!==expected)throw conflict('This project was changed by another session. Reload and try again.','version_conflict');
+      if(input.status===undefined)value.status=current.rows[0].status;
       await assertUniqueCode(client,'project',value.projectCode,id);
       const result=await client.query(`UPDATE project SET project_code=$2,name=$3,description=$4,status=$5,version=version+1,updated_at=$6
         WHERE id=$1 RETURNING *`,[id,value.projectCode,value.name,value.description,value.status,now]);return mapProject(result.rows[0]);});}

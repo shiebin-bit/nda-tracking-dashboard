@@ -25,9 +25,15 @@ Data lives in `%LOCALAPPDATA%\NDA Tracker`, separately from the installation dir
 
 Use **Settings → Backups → Open data folder** to find the actual directory. Installing an update into the same application location preserves this directory. Uninstalling keeps it too. To move data between computers, use the complete-backup functions, not a copy of the live database file.
 
+## Upgrading to v0.3.0
+
+The first start adds a project roster to the SQLite database. A full safety copy is verified in `backups/migrations` before migration. Complete backups made with previous desktop releases are upgraded in a staging copy during restore. Keep a pre-upgrade backup if you plan to return to v0.2.0.
+
+Project membership and document files are included in complete workspace backups. The NDA register JSON covers tracking data only. Archiving a project keeps its documents and reminder rules intact.
+
 ## In-app updates
 
-In v0.2.0, **Settings → Application → Application updates** checks the public `shiebin-bit/nda-tracking-dashboard` GitHub releases. A read-only check also runs after startup. Beta builds can receive newer beta and stable releases; downgrades are disabled. Choose **Download update** to download, view progress and read the release notes. Downloading does not close the workspace or change its data.
+In v0.3.0, **Settings → Application → Application updates** checks the public `shiebin-bit/nda-tracking-dashboard` GitHub releases. A read-only check also runs after startup. Beta builds can receive newer beta and stable releases; downgrades are disabled. Choose **Download update** to download, view progress and read the release notes. Downloading does not close the workspace or change its data.
 
 Save all forms before **Install and restart**. A native confirmation defaults to Cancel. Installation is blocked by unsaved changes or a conflicting desktop operation. The renderer is disabled during preparation, the background service drains its work and must exit cleanly, then a complete final SQLite snapshot is verified and saved under `backups/before-update`. A backup or service-stop failure cancels installation. The app rechecks the cached installer hash and starts NSIS at the current executable directory; it exits only after Windows confirms the installer process started. Startup/tray preferences and the protected email key are retained. Automatic reminders keep their saved rules, with checks resuming when the app restarts.
 

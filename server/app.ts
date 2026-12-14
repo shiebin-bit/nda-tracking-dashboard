@@ -170,6 +170,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
         else if (url.pathname === '/api/suppliers' && method === 'POST') {
           result = { supplier: await suppliers.createSupplier(await body(request,config.bodyLimitBytes)) }; status = 201;
         }
+        else if (url.pathname === '/api/workspace-index' && method === 'GET') result = await suppliers.workspaceIndex();
         else if (url.pathname === '/api/projects' && method === 'GET') result = { projects: await suppliers.listProjects() };
         else if (url.pathname === '/api/projects' && method === 'POST') {
           result = { project: await suppliers.createProject(await body(request,config.bodyLimitBytes)) }; status = 201;
@@ -211,6 +212,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
         else {
           const supplier = /^\/api\/suppliers\/([^/]+)$/.exec(url.pathname);
           const supplierAssignments = /^\/api\/suppliers\/([^/]+)\/assignments$/.exec(url.pathname);
+          const projectMember = /^\/api\/projects\/([^/]+)\/suppliers\/([^/]+)$/.exec(url.pathname);
           const project = /^\/api\/projects\/([^/]+)$/.exec(url.pathname);
           const recordSupplier = /^\/api\/records\/([^/]+)\/supplier$/.exec(url.pathname);
           const templateDraft = /^\/api\/contract-template-drafts\/([^/]+)$/.exec(url.pathname);
@@ -242,6 +244,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
           if (supplier && method === 'GET') result = { supplier: await suppliers.supplier(decodeURIComponent(supplier[1])) };
           else if (supplier && method === 'PATCH') result = { supplier: await suppliers.updateSupplier(decodeURIComponent(supplier[1]),await body(request,config.bodyLimitBytes)) };
           else if (supplierAssignments && method === 'POST') result = await suppliers.assignItems(decodeURIComponent(supplierAssignments[1]),await body(request,config.bodyLimitBytes));
+          else if (projectMember && method === 'PATCH') result = {project: await suppliers.setMembership(decodeURIComponent(projectMember[1]),decodeURIComponent(projectMember[2]),await body(request,config.bodyLimitBytes))};
           else if (project && method === 'PATCH') result = { project: await suppliers.updateProject(decodeURIComponent(project[1]),await body(request,config.bodyLimitBytes)) };
           else if (recordSupplier && method === 'PATCH') result = await store.linkSupplier(decodeURIComponent(recordSupplier[1]),await body(request,config.bodyLimitBytes));
           else if (templateVersions && method === 'GET') result={templates:await templates.listPublishedVersions(decodeURIComponent(templateVersions[1]))};

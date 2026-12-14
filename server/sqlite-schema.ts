@@ -1,7 +1,8 @@
 /** Stable identifiers used by restore/import validation. */
 export const SQLITE_APPLICATION_ID=1313096788;
 export const SQLITE_LEGACY_USER_VERSION=1;
-export const SQLITE_USER_VERSION=3;
+export const SQLITE_USER_VERSION=4;
+export const SQLITE_MIGRATION_V4='sqlite-v4';
 export const SQLITE_MIGRATION_V1='sqlite-v1';
 export const SQLITE_MIGRATION_V3='sqlite-v3';
 export const SQLITE_MIGRATION_V2='sqlite-v2';
@@ -69,5 +70,17 @@ INSERT INTO schema_migration(name) VALUES('sqlite-v3');
 
 export const SQLITE_SCHEMA_V2=`${SQLITE_SCHEMA_V1}\n${SQLITE_MIGRATION_SQL_V2}`;
 
+export const SQLITE_MIGRATION_SQL_V4=String.raw`
+CREATE TABLE project_supplier(
+  project_id TEXT NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+  supplier_id TEXT NOT NULL REFERENCES supplier(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT(now()),
+  PRIMARY KEY(project_id,supplier_id)
+);
+CREATE INDEX project_supplier_by_supplier ON project_supplier(supplier_id,project_id);
+INSERT INTO schema_migration(name) VALUES('sqlite-v4');
+`;
+
 /** Final schema used only to calculate/verify the current exact schema signature. */
-export const SQLITE_SCHEMA=`${SQLITE_SCHEMA_V2}\n${SQLITE_MIGRATION_SQL_V3}`;
+export const SQLITE_SCHEMA_V3=`${SQLITE_SCHEMA_V2}\n${SQLITE_MIGRATION_SQL_V3}`;
+export const SQLITE_SCHEMA=SQLITE_SCHEMA_V3+'\n'+SQLITE_MIGRATION_SQL_V4;

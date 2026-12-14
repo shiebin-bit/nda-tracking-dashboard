@@ -51,3 +51,17 @@ export interface SupplierAssignmentResult {
   agreementsChanged: number;
   documentsChanged: number;
 }
+
+export interface ProjectMember {projectId:string;supplierId:string}
+export interface DraftContext extends ProjectMember {documentType:'nda'|'eoi'}
+export interface IndexedDocument {
+  id:string; reference:string; recipient:string; documentType:'nda'|'eoi';
+  projectId:string|null; supplierId:string|null; updatedAt:string;
+  stage:'signed'|'signed-missing-file'|'awaiting-confirmation'|'awaiting-copy'|'draft'|'pdf-incomplete';
+}
+export interface WorkspaceIndex {
+  projects:Project[];
+  suppliers:Pick<Supplier,'id'|'companyName'|'supplierCode'>[];
+  members:ProjectMember[];
+  documents:IndexedDocument[];
+}

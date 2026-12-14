@@ -157,4 +157,28 @@ describe('supplier and project SQLite persistence',()=>{
     expect((await contracts.getContract(draft.id)).supplierId).toBe(target.id);
     expect((await contracts.getContract(draft.id)).versions[0].supplierId).toBe(source.id);
   });
+  it('manages the roster independently of files, prevents stale unlink and protects archived projects',async()=>{
+    const s=await suppliers.createSupplier({supplierCode:'001-M',companyName:'Roster supplier'});
+    const p=await suppliers.createProject({projectCode:'PR-M',name:'Roster project'});
+    const linked=await suppliers.setMembership(p.id,s.id,{linked:true,expectedVersion:p.version});
+    const again=await suppliers.setMembership(p.id,s.id,{linked:true,expectedVersion:linked.version});
+    expect(again.version).toBe(linked.version);
+    await expect(suppliers.setMembership(p.id,s.id,{linked:false,expectedVersion:p.version})).rejects.toMatchObject({code:'version_conflict'});
+    const index=await suppliers.workspaceIndex();
+    expect(index.members).toContainEqual({projectId:p.id,supplierId:s.id});
+    expect(index.documents.filter(d=>d.projectId===p.id)).toHaveLength(0);
+    const draft=await contracts.create({requestId:randomUUID(),values:createFfmContractDefaults(),projectId:p.id,supplierId:s.id});
+    expect((await suppliers.workspaceIndex()).documents.find(d=>d.id===draft.contract.id)).toMatchObject({stage:'draft',supplierId:s.id,projectId:p.id});
+    await expect(suppliers.setMembership(p.id,s.id,{linked:false,expectedVersion:linked.version})).rejects.toMatchObject({code:'supplier_has_documents'});
+    const archived=await suppliers.updateProject(p.id,{...linked,status:'archived',expectedVersion:linked.version});
+    await expect(contracts.create({requestId:randomUUID(),projectId:p.id,supplierId:s.id})).rejects.toMatchObject({code:'project_unavailable'});
+    await expect(suppliers.setMembership(p.id,s.id,{linked:false,expectedVersion:archived.version})).rejects.toMatchObject({code:'project_archived'});
+    expect((await contracts.getContract(draft.contract.id)).projectId).toBe(p.id);
+    const restored=await suppliers.updateProject(p.id,{...archived,status:'active',expectedVersion:archived.version});
+    await contracts.recycle(draft.contract.id,{requestId:randomUUID(),expectedVersion:draft.contract.version});
+    expect((await suppliers.workspaceIndex()).documents.some(d=>d.id===draft.contract.id)).toBe(false);
+    await suppliers.setMembership(p.id,s.id,{linked:false,expectedVersion:restored.version});
+    expect((await suppliers.workspaceIndex()).members.some(m=>m.projectId===p.id)).toBe(false);
+  });
+
 });
