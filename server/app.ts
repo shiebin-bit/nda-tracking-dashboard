@@ -235,6 +235,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
           const duplicateContract = /^\/api\/contracts\/([^/]+)\/duplicate$/.exec(url.pathname);
           const refreshContract = /^\/api\/contracts\/([^/]+)\/refresh-from-record$/.exec(url.pathname);
           const generateContract = /^\/api\/contracts\/([^/]+)\/generations$/.exec(url.pathname);
+          const followSignature = /^\/api\/contracts\/([^/]+)\/signature-follow-ups$/.exec(url.pathname);
           const confirmContract = /^\/api\/contracts\/([^/]+)\/confirm-signed$/.exec(url.pathname);
           const documentJob = /^\/api\/document-jobs\/([^/]+)$/.exec(url.pathname);
           const retryJob = /^\/api\/document-jobs\/([^/]+)\/retry$/.exec(url.pathname);
@@ -292,6 +293,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
           else if (signedFileUpload && method === 'POST') {
             result = await contracts.uploadSignedFile(decodeURIComponent(signedFileUpload[1]),await parseSignedFileUpload(request));
           }
+          else if (followSignature && method === 'POST') result = await contracts.followSignature(decodeURIComponent(followSignature[1]),await body(request,config.bodyLimitBytes));
           else if (confirmContract && method === 'POST') result = await contracts.confirmSigned(decodeURIComponent(confirmContract[1]),await body(request,config.bodyLimitBytes));
           else if (retryJob && method === 'POST') {
             result = await contracts.retryJob(decodeURIComponent(retryJob[1]),await body(request,config.bodyLimitBytes)); status = 202;

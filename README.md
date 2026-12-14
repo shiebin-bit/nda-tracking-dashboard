@@ -71,6 +71,8 @@ Users select an NDA or EOI template, prepare documents, generate files and keep 
 | Workspace | Main responsibility |
 | --- | --- |
 | **Overview** | Find agreements needing attention; search, filter, export Excel, and inspect reminder status |
+| **Action Center** | Open overdue and upcoming work, signature follow-ups, missing PDFs and incomplete project checklists |
+| **Reports** | Filter signing progress and expiry by project, supplier, department or PIC, then export PDF or Excel |
 | **Documents** | Choose a template through New document, prepare drafts, keep signed copies, and confirm NDAs into tracking |
 | **Suppliers** | Check each project's NDA and EOI status, link projects and create missing documents with supplier details filled in |
 | **Projects** | Manage active and archived projects, link suppliers, review signed requirements and filter incomplete suppliers |
@@ -88,6 +90,14 @@ Use **Projects → New project** to enter a name, optional code and description.
 - Each supplier needs one signed NDA and one signed EOI per project. A draft or uploaded PDF awaiting confirmation earns no credit. Signed documents without a stored PDF remain signed and show a file warning. Multiple signed versions of the same type count once.
 - **Archive** removes a project from new document choices. Existing documents, tracking and reminders stay intact. **Restore** makes the project available again.
 - Press **Ctrl+K** or use the search button to find a supplier, project, document or agreement by name or reference. Use the arrow keys and Enter to open a result, or Esc to dismiss search.
+
+## Follow up on signatures
+
+After sending a generated file outside NDA Tracker, open its document and select **Mark as sent**. Choose the version actually sent and record the handoff date. The next check defaults to seven days later. Change the date or clear it to keep the handoff without scheduling a reminder. **Update follow-up** saves a new history entry. Sending another version does not erase earlier entries.
+
+**Action Center** groups tasks by the Malaysia calendar date. Future checks appear under **Upcoming follow-ups**. Uploading the signed PDF moves the task to **Confirm signatures**. Only confirmation counts toward signing progress. These are in-app reminders on the local computer. They do not email suppliers or change the NDA expiry digest.
+
+**Reports** exports the filtered view as a PDF or a four-sheet Excel workbook. Each supplier/project pair counts once for each document type, even if there are several signed copies. PIC and department filters select whole checklists through matching documents or linked agreements. Expiry totals cover pending agreements with valid dates through the next 30 days. A project filter includes only agreements explicitly linked through project documents. Follow-up notes stay out of both exports.
 
 ## Workspace Preview
 

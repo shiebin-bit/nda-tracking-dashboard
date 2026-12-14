@@ -2,6 +2,14 @@
 
 [English README](../README.md) · [运维与排错](OPERATIONS.md) · [开发说明](DEVELOPMENT.md)
 
+## v0.4.0 签署跟进、待办与报告
+
+1. 在 **Documents** 打开已经生成完整 PDF 的 NDA 或 EOI。把文件交给对方后点 **Mark as sent**，选择实际寄出的版本和日期。此按钮只记录交接，不会寄出邮件。
+2. **Next follow-up** 默认是寄出后第七天。可以自行更改日期，或清空日期以保留交接记录、取消这次提醒。用 **Update follow-up** 记录新的日期和备注。之前的备注保留在 **Follow-up history**。
+3. **Overview** 会提示今天及逾期未跟进的文件。打开 **Action Center** 查看具体待办，点击一行进入对应协议、文件或项目。未来的跟进在 **Upcoming follow-ups**。项目缺件和单份文件任务分别计数。
+4. 上传签署 PDF 后，催签待办转入 **Confirm signatures**。核对后确认签署，项目清单才会更新完成率。EOI 不会启动 NDA 到期追踪。催签只在本机应用内提示，原有到期邮件规则保持不变。
+5. 在 **Reports** 按项目、供应商、部门和 PIC 筛选，选择 **Export PDF** 或 **Export Excel**。签署完成率按每个项目和供应商组合计算，包含归档项目。按部门或 PIC 筛选时，匹配到某份文件或关联协议会展示该组合的完整清单。协议统计只包含日期有效、已过期或未来 30 天内到期的 Pending 记录。指定项目时，协议需通过文件明确关联到该项目。跟进备注不进入报告。
+
 ## v0.3.0 项目与文件清单
 
 1. 打开 **Projects → New project**，输入项目名称，可选填编号和说明。点 **Add supplier** 选择已有供应商。也可以在 **Suppliers → Link project** 从另一边关联。

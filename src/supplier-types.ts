@@ -55,6 +55,8 @@ export interface SupplierAssignmentResult {
 export interface ProjectMember {projectId:string;supplierId:string}
 export interface DraftContext extends ProjectMember {documentType:'nda'|'eoi'}
 export interface IndexedDocument {
+  pic?:string; department?:string; linkedNdaId?:string|null;
+  dispatch?:import('./contract-types.js').Dispatch;
   id:string; reference:string; recipient:string; documentType:'nda'|'eoi';
   projectId:string|null; supplierId:string|null; updatedAt:string;
   stage:'signed'|'signed-missing-file'|'awaiting-confirmation'|'awaiting-copy'|'draft'|'pdf-incomplete';

@@ -67,6 +67,29 @@ describe('signed PDF SQLite integration', () => {
     await cleanup?.();
   });
 
+  it('keeps versioned dispatch history and stops chasing as soon as a signed copy arrives',async()=>{
+    const {contract}=await contracts.create({requestId:randomUUID(),values:values()});
+    const id=contract.id;
+    const versionId=await addVersion(id,1);
+    const request={requestId:randomUUID(),expectedVersion:1,versionId,sentOn:'2025-01-01',dueOn:'2025-01-08',note:'Sent externally'};
+    for(const change of [{versionId:randomUUID()},{dueOn:'2024-12-31'},{sentOn:'2025-02-30'},{sentOn:'2999-01-01',dueOn:null}]){
+      await expect(contracts.followSignature(id,{...request,...change})).rejects.toMatchObject({status:400});
+    }
+    const before=await ndas.state();
+    expect(await contracts.followSignature(id,request)).toEqual({version:2});
+    expect(await contracts.followSignature(id,request)).toEqual({version:2});
+    await expect(contracts.followSignature(id,{...request,requestId:randomUUID()})).rejects.toMatchObject({status:409});
+    const summary=async()=>(await contracts.listContracts()).find(c=>c.id===id);
+    expect((await summary())?.dispatch).toMatchObject({ordinal:1,note:'Sent externally'});
+    await contracts.followSignature(id,{...request,expectedVersion:2,requestId:randomUUID(),dueOn:null,note:'Called'});
+    expect((await summary())?.dispatch).toMatchObject({dueOn:null,note:'Called'});
+    await upload(id,3,versionId);
+    expect((await summary())?.dispatch).toBeUndefined();
+    await expect(contracts.followSignature(id,{...request,requestId:randomUUID(),expectedVersion:4})).rejects.toMatchObject({status:409});
+    expect((await contracts.getContract(id)).activity.filter(a=>a.type==='signature-follow-up')).toHaveLength(2);
+    expect((await ndas.state()).revision).toBe(before.revision);
+  });
+
   it('appends exact bytes, advances the current pointer, and preserves idempotency', async () => {
     const created = await contracts.create({ requestId: randomUUID(), values: values() });
     const versionId = await addVersion(created.contract.id, 1);

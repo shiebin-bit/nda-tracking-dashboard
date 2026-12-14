@@ -123,6 +123,12 @@ Draft validation permits incomplete values. Generation imposes required fields. 
 
 Poll the returned job while active. A partial item can retain a valid Word file with no PDF. Do not label a job complete because its HTTP request was accepted.
 
+## Signature follow-up
+
+`POST /contracts/:id/signature-follow-ups` records an external handoff or reschedules it. Submit `{requestId,expectedVersion,versionId,sentOn,dueOn,note}`. Dates use YYYY-MM-DD in Malaysia. The sent date cannot be in the future. Set `dueOn` to null to clear the reminder or provide a date on or after the sent date. Notes accept up to 2,000 characters. The version must have a PDF and belong to the active draft. Uploading a signed copy prevents further scheduling.
+
+The response contains the incremented document `version`. The transaction uses the existing contract request ledger. Each change appends a `signature-follow-up` activity. The contract list and workspace index expose the latest open handoff as `dispatch`. Signed or uploaded files retain activity history and have no open handoff. No email or register update is triggered.
+
 ## Final signed PDF
 
 `POST /contracts/:id/signed-files` accepts multipart fields:

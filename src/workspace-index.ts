@@ -2,7 +2,7 @@ import type {NdaRecord} from './core';
 import type {WorkspaceIndex,Project,IndexedDocument} from './supplier-types';
 
 export type EntityKind='supplier'|'project'|'document'|'agreement';
-export type Target={kind:EntityKind;id:string};
+export type Target={kind:EntityKind;id:string;focusSupplierId?:string};
 export type ChecklistRow={
   supplier:WorkspaceIndex['suppliers'][number];
   project:Project;

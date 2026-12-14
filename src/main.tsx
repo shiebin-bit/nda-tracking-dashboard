@@ -9,4 +9,5 @@ import './signed-copies.css';
 import './pdf-preview.css';
 import './workflow.css';
 import './projects.css';
+import './management.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

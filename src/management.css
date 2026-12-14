@@ -1,0 +1,87 @@
+.sidebar nav{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#586668 transparent}
+.sidebar .nav-item{flex:none}
+@media(max-height:920px){.sidebar .nav-item{min-height:38px;padding-block:8px}.sidebar nav{gap:2px}.sidebar .workspace-name{margin-block:14px}.sidebar .sidebar-bottom{padding-top:14px}}
+.follow-count{margin-left:auto;padding:2px 6px;background:#ffd8be;color:#75361e;border-radius:4px;font-size:11px}
+.collapsed .follow-count{display:none}
+.follow-alert,.signature-bar{display:flex;align-items:center;text-align:left;background:#fff8ec;color:var(--ink);border:1px solid #ebdbbf;padding:14px 18px;gap:12px;width:100%;margin-bottom:18px;border-radius:5px;flex-wrap:wrap}
+.follow-alert:hover{background:#faefd9}
+.follow-alert strong{margin-left:auto;color:var(--teal)}
+.signature-bar{background:white;border-color:var(--border)}
+.signature-bar>div{flex:1;min-width:min(210px,100%)}
+.signature-bar small,.dispatch-line{display:block;font-size:12px;color:var(--muted);margin-top:4px;white-space:normal}
+.signature-bar summary{cursor:pointer;color:var(--teal);font-size:12px;margin-top:6px}
+.signature-note{font-size:13px;border-top:1px solid var(--border);padding:10px 0;overflow-wrap:anywhere}
+.signature-note p{margin:4px 0;white-space:pre-wrap}
+.dispatch-line span{display:block}
+.due,.dispatch-line .due{color:var(--red);font-weight:600}
+.signature-form{display:grid;gap:14px;border:0;margin:15px 0;padding:0}
+.signature-form .field{display:grid;gap:5px}
+.signature-form textarea{resize:vertical}
+.action-center{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;align-items:start}
+.action-center nav{display:grid;gap:3px}
+.action-center nav button{display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;border-radius:4px;background:transparent;text-align:left;color:var(--ink);padding:13px 12px;font-size:13px}
+.action-center nav button:hover,.task-row:hover{background:var(--soft)}
+.action-center nav button[aria-pressed=true]{background:var(--ink);color:white}
+.action-center nav button b{font-variant-numeric:tabular-nums}
+.task-list.panel{padding:0}
+.task-list header,.task-list footer,.task-row,.report-buttons,.management-sheet header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.task-list header,.task-list footer{padding:16px 20px}
+.task-list header{justify-content:space-between}
+.task-list header h2,.management-sheet h2{margin:0}
+.task-list header .search{flex:0 1 300px;max-width:100%;min-width:0}
+.task-list footer,.management-sheet footer{color:var(--muted);font-size:12px;line-height:1.6;border-top:1px solid var(--border)}
+.task-row{display:grid;width:100%;grid-template-columns:1fr 1fr auto;text-align:left;border:0;border-top:1px solid var(--border);padding:17px 20px;background:#fff;color:var(--ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.task-row small{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}
+.task-row>span:last-child{color:var(--teal);display:flex;align-items:center;gap:4px;font-weight:600}
+.report-filters,.report-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.report-filters>div,.report-filters>label{display:grid;gap:6px;color:var(--muted);font-size:12px;min-width:0}
+.report-filters select{width:100%;min-width:0;background:white;border:1px solid var(--border);padding:9px;border-radius:4px}
+.report-buttons{margin:16px 0;justify-content:flex-end}
+.report-buttons .text-button{margin-right:auto}
+.management-sheet{padding:clamp(15px,3vw,38px);background:#fff;border:1px solid var(--border);border-radius:5px;overflow-wrap:anywhere}
+.management-sheet header img{width:54px;height:54px;object-fit:contain}
+.management-sheet h2{font-size:24px}
+.management-sheet p,.report-metrics small{color:var(--muted);font-size:13px;margin:8px 0;line-height:1.55}
+.report-metrics{margin:20px 0;padding:18px 0;border-block:1px solid var(--border);font-size:13px}
+.report-metrics strong{display:block;font-weight:550;font-size:30px;color:var(--ink);margin:6px 0}
+.management-sheet h3{font-size:16px;margin:24px 0 12px}
+.report-scroll{overflow:auto}
+.management-sheet table{width:100%;min-width:650px;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.management-sheet td,.management-sheet th{padding:10px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.management-sheet th{background:var(--soft);color:var(--ink)}
+.management-sheet footer{margin-top:25px;padding-top:12px}
+@media(max-width:1120px){
+  .action-center{grid-template-columns:minmax(0,1fr);gap:14px}
+  .action-center nav,.report-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+  .task-row,.report-filters{grid-template-columns:minmax(0,1fr)}
+  .task-row{gap:10px}
+  .report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-buttons{gap:8px;justify-content:flex-start}
+  .report-buttons .text-button{width:100%}
+  .action-center nav button{padding:9px 7px;font-size:12px}
+  .signature-bar>svg{display:none}
+}
+@media screen and (max-width:680px){
+  .management-sheet table,.management-sheet tbody,.management-sheet tr{display:block;width:100%;min-width:0}
+  .management-sheet thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .management-sheet tr{padding:9px 0;border-top:1px solid var(--border)}
+  .management-sheet td{border:0;display:grid;grid-template-columns:38% minmax(0,1fr);gap:10px;padding:5px 0}
+  .management-sheet td::before{content:attr(data-label);color:var(--muted)}
+  .task-list footer{display:block}
+  .task-list footer svg{display:none}
+}
+@media print{
+  html:has(.management-sheet){background:white!important}
+  @page{size:A4 landscape;margin:13mm}
+  body:has(.management-sheet),body:has(.management-sheet) :is(#root,.app-shell,.workspace,main#main,.management-sheet,.report-scroll){
+    display:block!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:none!important;overflow:visible!important;background:white!important;box-shadow:none!important;print-color-adjust:exact
+  }
+  .app-shell:has(.management-sheet)>:not(.workspace),.workspace:has(.management-sheet)>:not(main),main:has(.management-sheet)>:not(.management-sheet){display:none!important}
+  .management-sheet .report-metrics{grid-template-columns:repeat(4,1fr)}
+  .management-sheet table{min-width:0;font-size:10pt}
+  .management-sheet th,.management-sheet td{padding:6px}
+  .management-sheet tr,.management-sheet header,.report-metrics{break-inside:avoid}
+  .management-sheet h3{break-after:avoid}
+}

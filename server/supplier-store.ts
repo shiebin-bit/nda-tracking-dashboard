@@ -261,6 +261,7 @@ export class PgSupplierStore {
       const documents=(await listDocumentSummaries(client)).map((c):IndexedDocument=>({
         id:c.id,reference:c.reference,documentType:c.documentType,recipient:c.values.recipient.name,
         supplierId:c.supplierId,projectId:c.projectId,updatedAt:c.updatedAt,
+          pic:c.values.pic,department:c.values.department,linkedNdaId:c.linkedNdaId,dispatch:c.dispatch,
         stage:c.status==='signed'?(c.currentSignedFileId?'signed':'signed-missing-file'):
           c.currentSignedFileId?'awaiting-confirmation':!c.latestGeneration?.matchesDraft?'draft':
           c.latestGeneration.complete?'awaiting-copy':'pdf-incomplete',

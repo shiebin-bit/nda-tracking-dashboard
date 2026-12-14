@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('ndaDesktop',Object.freeze({
+  reportPdf:()=>ipcRenderer.invoke('desktop:report-pdf'),
   status:()=>ipcRenderer.invoke('desktop:status'),
   saveMail:input=>ipcRenderer.invoke('desktop:mail',input),
   setOpenAtLogin:enabled=>ipcRenderer.invoke('desktop:startup',enabled),

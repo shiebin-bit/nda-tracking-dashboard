@@ -118,7 +118,16 @@ export interface Contract {
   signedAt: string | null;
 }
 
+export interface Dispatch {
+  versionId:string;
+  ordinal:number;
+  sentOn:string;
+  dueOn:string|null;
+  note:string;
+}
+
 export interface ContractListItem extends Contract {
+  dispatch?:Dispatch;
   latestGeneration: {
     id: string;
     jobId: string | null;

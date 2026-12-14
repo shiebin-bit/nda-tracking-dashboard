@@ -13,7 +13,7 @@ import {
   templateData,
   validateContractValues,
 } from '../src/contract-core.js';
-import { createEmptyFields, fingerprint, type Fields } from '../src/core.js';
+import { createEmptyFields, todayMY, dateLabel, fingerprint, type Fields } from '../src/core.js';
 import type {
   Contract,
   ContractActivity,
@@ -247,6 +247,7 @@ function mapContract(row: Record<string, any>): Contract {
 function mapContractListItem(row: Record<string, any>): ContractListItem {
   return {
     ...mapContract(row),
+    dispatch:row.status==='draft'&&!row.current_signed_file_id?row.details??undefined:undefined,
     latestGeneration: row.latest_generation_id ? {
       id: row.latest_generation_id,
       jobId: row.latest_generation_job_id ?? null,
@@ -672,7 +673,7 @@ export class PgContractStore {
         original_file_name,content_type,size_bytes,checksum,uploaded_by,uploaded_at
         FROM contract_signed_file WHERE contract_id=$1 ORDER BY ordinal DESC`, [id]);
       const activityResult = await client.query(
-        'SELECT * FROM contract_activity WHERE contract_id=$1 ORDER BY created_at DESC,id DESC', [id],
+        'SELECT * FROM contract_activity WHERE contract_id=$1 ORDER BY created_at DESC,rowid DESC', [id],
       );
       const result = {
         ...mapContract(contractResult.rows[0]),
@@ -701,6 +702,28 @@ export class PgContractStore {
     return withTransaction(this.pool, (client) => idempotent(client, rid, 'contract.create', input, async () => {
       await validateAssociations(client, options);
       return { contract: await insertContract(client, validation.values, null, {...options,customValues}) };
+    }));
+  }
+
+  async followSignature(id:string,input:unknown) {
+    if(!isObject(input))throw badRequest('Request body must be an object.');
+    const rid=requestId(input.requestId),version=expectedVersion(input.expectedVersion);
+    const {versionId,sentOn,dueOn,note}=input;
+    const valid=(day:unknown):day is string=>typeof day==='string'&&day.trim()===day&&dateLabel(day)!=='—';
+    if(!valid(sentOn)||sentOn>todayMY())throw badRequest('Enter a valid sent date no later than today.');
+    if(dueOn!==null&&(!valid(dueOn)||dueOn<sentOn))throw badRequest('Follow-up cannot be before the sent date.');
+    if(typeof note!=='string'||note.length>2000||note.includes('\0'))throw badRequest('Use up to 2,000 characters for the note.');
+    if(typeof versionId!=='string')throw badRequest('Choose a generated version.');
+    return withTransaction(this.pool,client=>idempotent(client,rid,`contract.follow-signature:${id}`,input,async()=>{
+      const row=await lockedContract(client,id);
+      checkVersion(row,version);
+      ensureDraft(row);
+      if(row.current_signed_file_id)throw conflict('A signed copy is already waiting for confirmation.');
+      const source=(await client.query('SELECT ordinal FROM contract_version WHERE contract_id=$1 AND id=$2 AND pdf_artifact_id IS NOT NULL',[id,versionId])).rows[0];
+      if(!source)throw badRequest('Choose a complete version of this document.');
+      const result=await client.query('UPDATE contract SET version=version+1,updated_at=now() WHERE id=$1 RETURNING version',[id]);
+      await addActivity(client,id,'signature-follow-up',{versionId,ordinal:source.ordinal,sentOn,dueOn,note:note.trim()});
+      return {version:result.rows[0].version};
     }));
   }
 
@@ -1207,6 +1230,8 @@ export async function listDocumentSummaries(client:Pick<PoolClient,'query'>):Pro
     (c.document_type='nda' AND c.supplier_id IS NOT NULL AND c.project_id IS NOT NULL AND NOT EXISTS(
       SELECT 1 FROM contract eoi WHERE eoi.document_type='eoi' AND eoi.status='signed'
         AND eoi.deleted_at IS NULL AND eoi.supplier_id=c.supplier_id AND eoi.project_id=c.project_id)) signed_eoi_missing,
+    (SELECT a.details FROM contract_activity a WHERE a.contract_id=c.id AND a.type='signature-follow-up'
+       ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1) details,
     cv.id latest_generation_id,cv.ordinal latest_generation_ordinal,cv.pdf_artifact_id,
     cv.template_id,cv.project_id_snapshot,cv.template_family_id_snapshot,cv.values_snapshot,cv.custom_values_snapshot,
     p.name project_name,p.description project_description,

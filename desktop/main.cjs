@@ -270,6 +270,10 @@ async function restoreBackup(){
 }
 function registerIpc(){
   const handlers={status:()=>desktopStatus(),folder:()=>shell.openPath(dataRoot),backup:manualBackup,restore:restoreBackup,
+    'report-pdf':async()=>{
+      if(!await win.webContents.executeJavaScript("!!document.querySelector('#main[data-page=reports] .management-sheet')"))throw new Error('Open the management report before exporting.');
+      return win.webContents.printToPDF({pageSize:'A4',landscape:true,printBackground:true,preferCSSPageSize:true});
+    },
     'update-check':()=>updateController.check(),
     'update-download':()=>updateController.download(),
     'update-install':()=>updateController.install(),

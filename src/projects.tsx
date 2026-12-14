@@ -7,9 +7,9 @@ import {checklist,completion} from './workspace-index';
 import {suppliersApi,type Project,type ProjectInput} from './suppliers-api';
 import type {WorkspaceIndex} from './supplier-types';
 
-type Props=ChecklistActions & {initialId?:string;confirm:(message:string)=>Promise<boolean>;onDirty:(dirty:boolean)=>void};
+type Props=ChecklistActions & {initialId?:string;focusSupplierId?:string;confirm:(message:string)=>Promise<boolean>;onDirty:(dirty:boolean)=>void};
 const blank:ProjectInput={projectCode:null,name:'',description:''};
-export function ProjectsPage({initialId,open,create,confirm,onDirty}:Props){
+export function ProjectsPage({initialId,focusSupplierId,open,create,confirm,onDirty}:Props){
   const [data,setData]=useState<WorkspaceIndex>();
   const [selected,setSelected]=useState(initialId??'');
   const [status,setStatus]=useState(initialId?'all':'active');
@@ -79,6 +79,8 @@ export function ProjectsPage({initialId,open,create,confirm,onDirty}:Props){
     void mutate(()=>suppliersApi.updateProject(current.id,current.version,{name:current.name,description:current.description,projectCode:current.projectCode,status:archived?'active':'archived'}));
   };
   const visible=incomplete?rows.filter(row=>row.completed<2):rows;
+  const focus=current?.id===initialId&&focusSupplierId?visible.find(r=>r.supplier.id===focusSupplierId):undefined;
+  const ordered=focus?[focus,...visible.filter(r=>r!==focus)]:visible;
   const alert=error&&<p className="notice error" role="alert">{error}</p>;
   return <div className="projects-workspace">
     <aside className="panel project-directory">
@@ -116,7 +118,7 @@ export function ProjectsPage({initialId,open,create,confirm,onDirty}:Props){
         </div>
         {archived&&<p className="project-empty">Restore this project to add suppliers or create documents.</p>}
         {rows.length>0&&<label className="project-filter"><input type="checkbox" checked={incomplete} onChange={e=>setIncomplete(e.target.checked)}/>Show incomplete suppliers only</label>}
-        {visible.length?<Checklist rows={visible} by="supplier" open={open} create={create}
+        {visible.length?<Checklist rows={ordered} by="supplier" open={open} create={create}
           remove={async row=>{if(!busy&&await confirm('Remove '+row.supplier.companyName+' from this project? The supplier profile stays in the directory.'))void mutate(()=>suppliersApi.membership(current,row.supplier.id,false));}}/>:
           <Empty title={rows.length?'All requirements signed':'No linked suppliers'}>{rows.length?'Clear the filter to see all suppliers.':'Each supplier needs one signed NDA and one signed EOI.'}</Empty>}
         {rows.length>0&&<p className="project-footnote">Each supplier counts once per type. Signed documents count even if the signed PDF is missing.</p>}
