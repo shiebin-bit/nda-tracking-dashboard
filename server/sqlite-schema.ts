@@ -1,8 +1,9 @@
 /** Stable identifiers used by restore/import validation. */
 export const SQLITE_APPLICATION_ID=1313096788;
 export const SQLITE_LEGACY_USER_VERSION=1;
-export const SQLITE_USER_VERSION=2;
+export const SQLITE_USER_VERSION=3;
 export const SQLITE_MIGRATION_V1='sqlite-v1';
+export const SQLITE_MIGRATION_V3='sqlite-v3';
 export const SQLITE_MIGRATION_V2='sqlite-v2';
 
 /** Frozen, released v1 schema. Never edit: its exact signature gates safe migration. */
@@ -61,5 +62,12 @@ CREATE TRIGGER published_template_immutable_delete BEFORE DELETE ON contract_tem
 INSERT INTO schema_migration(name) VALUES('sqlite-v2');
 `;
 
+export const SQLITE_MIGRATION_SQL_V3=String.raw`
+ALTER TABLE contract ADD COLUMN pinned_template_id TEXT REFERENCES contract_template(id);
+INSERT INTO schema_migration(name) VALUES('sqlite-v3');
+`;
+
+export const SQLITE_SCHEMA_V2=`${SQLITE_SCHEMA_V1}\n${SQLITE_MIGRATION_SQL_V2}`;
+
 /** Final schema used only to calculate/verify the current exact schema signature. */
-export const SQLITE_SCHEMA=`${SQLITE_SCHEMA_V1}\n${SQLITE_MIGRATION_SQL_V2}`;
+export const SQLITE_SCHEMA=`${SQLITE_SCHEMA_V2}\n${SQLITE_MIGRATION_SQL_V3}`;

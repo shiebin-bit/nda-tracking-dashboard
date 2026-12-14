@@ -6,7 +6,7 @@ export class ContractApiError extends ApiError {
   constructor(message:string,status:number,code:string|undefined,readonly details:unknown){super(message,status,code);}
 }
 export type TrackingDifference={field:string;expected:unknown;actual:unknown};
-export interface ContractDraftInput {values:ContractValues;documentType:DocumentType;supplierId:string|null;projectId:string|null;templateFamilyId:string|null;customValues:Record<string,string>}
+export interface ContractDraftInput {values:ContractValues;documentType:DocumentType;supplierId:string|null;projectId:string|null;templateFamilyId:string|null;pinnedTemplateId?:string|null;customValues:Record<string,string>}
 export function trackingDifferences(error:unknown):TrackingDifference[]{
   if(!(error instanceof ContractApiError)||error.code!=='tracking_mismatch')return [];
   const fields=(error.details as {fields?:unknown}|undefined)?.fields;
@@ -54,7 +54,7 @@ export const contractsApi={
   fromRecord:(id:string,requestId:string)=>contractRequest<{contract:Contract}>(`/records/${id}/contract-draft`,{requestId}),
   refresh:(id:string,expectedVersion:number,requestId:string)=>contractRequest<{contract:Contract}>(`/contracts/${id}/refresh-from-record`,{expectedVersion,requestId}),
   generate:(id:string,expectedVersion:number,requestId:string,templateId?:string)=>contractRequest<{job:DocumentJob}>(`/contracts/${id}/generations`,{expectedVersion,requestId,...(templateId?{templateId}:{})}),
-  batch:(contracts:{id:string;expectedVersion:number}[],requestId:string)=>contractRequest<{job:DocumentJob}>('/document-jobs/batch',{contracts,requestId}),
+  batch:(contracts:{id:string;expectedVersion:number;templateId?:string}[],requestId:string)=>contractRequest<{job:DocumentJob}>('/document-jobs/batch',{contracts,requestId}),
   jobs:()=>contractRequest<{jobs:DocumentJob[]}>('/document-jobs'),
   job:(id:string)=>contractRequest<{job:DocumentJob}>(`/document-jobs/${id}`),
   retry:(id:string,requestId:string)=>contractRequest<{job:DocumentJob}>(`/document-jobs/${id}/retry`,{requestId}),

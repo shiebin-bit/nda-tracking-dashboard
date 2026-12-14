@@ -13,6 +13,8 @@ import {
   SQLITE_LEGACY_USER_VERSION,
   SQLITE_MIGRATION_V1,
   SQLITE_MIGRATION_V2,
+  SQLITE_MIGRATION_V3,
+  SQLITE_SCHEMA_V2,
   SQLITE_SCHEMA,
   SQLITE_SCHEMA_V1,
   SQLITE_USER_VERSION,
@@ -22,7 +24,7 @@ const LEGACY_TABLES=['workspace','nda_record','history_event','restore_archive',
 const TABLES=[...LEGACY_TABLES,'document_settings'];
 const schemaSignatures=new Map<number,string>();
 function signature(db:DatabaseSync):string{return JSON.stringify(db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY name").all().map(row=>({...row,sql:String(row.sql).replace(/\s+/g,' ').trim()})));}
-function expectedSchema(version:number):string{let value=schemaSignatures.get(version);if(!value){const db=new DatabaseSync(':memory:');try{db.function('now',()=>new Date().toISOString());db.exec(version===SQLITE_LEGACY_USER_VERSION?SQLITE_SCHEMA_V1:SQLITE_SCHEMA);value=signature(db);schemaSignatures.set(version,value);}finally{db.close();}}return value;}
+function expectedSchema(version:number):string{let value=schemaSignatures.get(version);if(!value){const db=new DatabaseSync(':memory:');try{db.function('now',()=>new Date().toISOString());db.exec(version===SQLITE_LEGACY_USER_VERSION?SQLITE_SCHEMA_V1:version===2?SQLITE_SCHEMA_V2:SQLITE_SCHEMA);value=signature(db);schemaSignatures.set(version,value);}finally{db.close();}}return value;}
 export interface VerifySqliteBackupOptions{allowLegacyV1?:boolean}
 export async function verifySqliteBackup(path:string,options:VerifySqliteBackupOptions={}):Promise<void>{
   const details=await stat(path);
@@ -32,19 +34,18 @@ export async function verifySqliteBackup(path:string,options:VerifySqliteBackupO
     db.exec('PRAGMA trusted_schema=OFF');
     const applicationId=Object.values(db.prepare('PRAGMA application_id').get()!)[0];
     const version=Number(Object.values(db.prepare('PRAGMA user_version').get()!)[0]);
-    const supported=version===SQLITE_USER_VERSION||(options.allowLegacyV1&&version===SQLITE_LEGACY_USER_VERSION);
+    const supported=version===SQLITE_USER_VERSION||(options.allowLegacyV1&&(version===SQLITE_LEGACY_USER_VERSION||version===2));
     if(applicationId!==SQLITE_APPLICATION_ID||!supported)throw new Error('This file is not a supported NDA Tracker database version.');
     const check=db.prepare('PRAGMA integrity_check').all();
     if(check.length!==1||Object.values(check[0])[0]!=='ok')throw new Error('The database backup failed its integrity check.');
     const tables=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r=>r.name));
-    if((version===SQLITE_USER_VERSION?TABLES:LEGACY_TABLES).some(t=>!tables.has(t)))throw new Error('The file does not contain a complete NDA Tracker workspace.');
+    if((version>=2?TABLES:LEGACY_TABLES).some(t=>!tables.has(t)))throw new Error('The file does not contain a complete NDA Tracker workspace.');
     if(signature(db)!==expectedSchema(version))throw new Error('This backup has an unsupported or modified database schema.');
     const markers=db.prepare('SELECT name FROM schema_migration ORDER BY name').all().map(row=>row.name);
-    if(version===SQLITE_USER_VERSION
-      ? markers.length!==2||markers[0]!==SQLITE_MIGRATION_V1||markers[1]!==SQLITE_MIGRATION_V2
-      : markers.length!==1||markers[0]!==SQLITE_MIGRATION_V1)throw new Error('This backup version is not supported.');
+    const expected=[SQLITE_MIGRATION_V1,SQLITE_MIGRATION_V2,SQLITE_MIGRATION_V3].slice(0,version);
+    if(markers.length!==version||markers.some((name,i)=>name!==expected[i]))throw new Error('This backup version is not supported.');
     if(db.prepare('PRAGMA foreign_key_check').all().length)throw new Error('The database backup has broken document references.');
-    if(version===SQLITE_USER_VERSION){
+    if(version>=2){
       const settings=db.prepare('SELECT revision,filename_fields FROM document_settings WHERE id=1').get();
       if(!settings||!Number.isSafeInteger(Number(settings.revision))||Number(settings.revision)<0)throw new Error('The database backup has invalid document settings.');
       try{parseDocumentNamingSettings({filenameFields:JSON.parse(String(settings.filename_fields))});}

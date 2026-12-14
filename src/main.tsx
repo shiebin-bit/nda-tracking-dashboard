@@ -7,4 +7,5 @@ import './contracts.css';
 import './recycle-bin.css';
 import './signed-copies.css';
 import './pdf-preview.css';
+import './workflow.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

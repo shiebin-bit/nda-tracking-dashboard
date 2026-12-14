@@ -9,7 +9,7 @@ Each Windows user has an independent workspace. The complete x64 installer inclu
 3. Open **NDA Tracker** from the desktop or Start menu. A fresh installation has no supplier, agreement or document data. The FFM NDA and EOI templates are included.
 4. Add suppliers and projects, import Excel, or create a document through **New document**.
 
-The preview installer is unsigned. Windows or company endpoint protection may show an unknown-publisher warning. Confirm the repository source and hash, and follow company IT policy. Code signing is a separate distribution step.
+The Windows installer is unsigned. Windows or company endpoint protection may show an unknown-publisher warning. Confirm the repository source and hash, and follow company IT policy. Code signing is a separate distribution step.
 
 ## Personal data and upgrades
 
@@ -23,11 +23,11 @@ Data lives in `%LOCALAPPDATA%\NDA Tracker`, separately from the installation dir
 | `desktop-settings.json` | Per-user desktop preferences and the Windows-protected email credential |
 | `desktop.log` | Local diagnostic events, without the API key |
 
-Use **Settings → Desktop workspace → Open data folder** to find the actual directory. Installing an update into the same application location preserves this directory. Uninstalling keeps it too. To move data between computers, use the complete-backup functions, not a copy of the live database file.
+Use **Settings → Backups → Open data folder** to find the actual directory. Installing an update into the same application location preserves this directory. Uninstalling keeps it too. To move data between computers, use the complete-backup functions, not a copy of the live database file.
 
 ## In-app updates
 
-From beta.6, **Settings → Desktop workspace → Application updates** checks the public `shiebin-bit/nda-tracking-dashboard` GitHub releases. A read-only check also runs after startup. Beta builds can receive newer beta and stable releases; downgrades are disabled. Choose **Download update** to download, view progress and read the release notes. Downloading does not close the workspace or change its data.
+In v0.2.0, **Settings → Application → Application updates** checks the public `shiebin-bit/nda-tracking-dashboard` GitHub releases. A read-only check also runs after startup. Beta builds can receive newer beta and stable releases; downgrades are disabled. Choose **Download update** to download, view progress and read the release notes. Downloading does not close the workspace or change its data.
 
 Save all forms before **Install and restart**. A native confirmation defaults to Cancel. Installation is blocked by unsaved changes or a conflicting desktop operation. The renderer is disabled during preparation, the background service drains its work and must exit cleanly, then a complete final SQLite snapshot is verified and saved under `backups/before-update`. A backup or service-stop failure cancels installation. The app rechecks the cached installer hash and starts NSIS at the current executable directory; it exits only after Windows confirms the installer process started. Startup/tray preferences and the protected email key are retained. Automatic reminders keep their saved rules, with checks resuming when the app restarts.
 
@@ -35,17 +35,17 @@ Downloads and installation are explicit. A downloaded update is not installed by
 
 If Windows accepts the installer process but installation later fails, the next app launch compares the attempted version with the running version and reports that the update may not have completed. It also identifies the saved pre-update backup. A successful process launch alone does not confirm installation completed. Retry from Settings or install the verified release manually into the same directory. Avoid restoring an older backup solely to retry an application update.
 
-The preview remains unsigned. Update metadata provides SHA-512 integrity checks, not an Authenticode publisher signature. Downloads use the fixed public GitHub feed, without requiring a GitHub account or token. Company policies may block execution; use the verified installer and company IT process if in-app installation cannot run. Keep a separate complete backup; a backup beside the database does not protect against computer loss.
+The installer remains unsigned. Update metadata provides SHA-512 integrity checks, not an Authenticode publisher signature. Downloads use the fixed public GitHub feed, without requiring a GitHub account or token. Company policies may block execution; use the verified installer and company IT process if in-app installation cannot run. Keep a separate complete backup; a backup beside the database does not protect against computer loss.
 
 ## Email and background operation
 
 1. Obtain your own Brevo API key and verify a sender in that Brevo account.
-2. In **Settings → Desktop workspace**, enter the key and optional default verified sender. Windows protects the key for the signed-in user; it is not included in any database backup or distributed installer.
+2. In **Settings → Email**, enter the key and optional default verified sender. Windows protects the key for the signed-in user; it is not included in any database backup or distributed installer.
 3. Saving the connection restarts the local background service and pauses automatic reminders. The sender in **Reminder preferences** takes priority over the desktop default.
 4. Save the intended To, optional CC list, reminder milestones and Malaysia check time. Use the explicit test button only when you want a real test email.
 5. Enable automatic reminders when ready. Enable **Start with Windows** if checks should resume after signing into Windows.
 
-In **Settings → Desktop workspace → Startup & system tray**, choose what happens when you close the window: **Hide to system tray** (the default) keeps workers running; **Quit completely** stops them. Double-click the tray icon to reopen, or right-click it for Open, Hide and Quit. **Quit NDA Tracker** in the tray always stops all workers. Unsaved changes require confirmation before quitting. **Start with Windows** is optional and starts quietly in the tray after sign-in; an update does not change your startup preference. Windows shutdown or sleep prevents checks; missed past dates are not replayed. On resume/startup, today's unprocessed task can run after its scheduled time. Sending email requires internet access. Local editing, document generation and backups do not.
+In **Settings → Application → Startup & system tray**, choose what happens when you close the window: **Hide to system tray** (the default) keeps workers running; **Quit completely** stops them. Double-click the tray icon to reopen, or right-click it for Open, Hide and Quit. **Quit NDA Tracker** in the tray always stops all workers. Unsaved changes require confirmation before quitting. **Start with Windows** is optional and starts quietly in the tray after sign-in; an update does not change your startup preference. Windows shutdown or sleep prevents checks; missed past dates are not replayed. On resume/startup, today's unprocessed task can run after its scheduled time. Sending email requires internet access. Local editing, document generation and backups do not.
 
 ## Complete backup and recovery
 

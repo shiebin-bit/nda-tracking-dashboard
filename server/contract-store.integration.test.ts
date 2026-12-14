@@ -151,8 +151,14 @@ describe('contract SQLite store integration', () => {
     });
     const supplierId=randomUUID();
     await pool.query(`INSERT INTO supplier(id,supplier_code,company_name,created_at,updated_at) VALUES($1,'STALE-QA','Changed classification',now(),now())`,[supplierId]);
-    await contracts.update(currentGeneration.contract.id,{expectedVersion:currentGeneration.contract.version,values:currentGeneration.contract.values,supplierId});
-    expect((await contracts.listContracts()).find(item=>item.id===currentGeneration.contract.id)?.latestGeneration?.matchesDraft).toBe(false);
+    const linked=await contracts.update(currentGeneration.contract.id,{expectedVersion:currentGeneration.contract.version,values:currentGeneration.contract.values,supplierId});
+    // A website-only classification leaves the generated content unchanged.
+    const matches=async()=>(await contracts.listContracts()).find(item=>item.id===currentGeneration.contract.id)?.latestGeneration?.matchesDraft;
+    expect(await matches()).toBe(true);
+    const values=structuredClone(linked.contract.values);
+    values.recipient.name='Different recipient';
+    await contracts.update(linked.contract.id,{expectedVersion:linked.contract.version,values});
+    expect(await matches()).toBe(false);
   });
 
   it('lists every active document job in addition to the latest 20 completed jobs', async () => {
@@ -584,4 +590,28 @@ describe('contract SQLite store integration', () => {
     ]));
     expect(outcomes.some((outcome) => outcome.status === 'fulfilled')).toBe(true);
   });
+  it('persists a published version across reload, copy and generation and rejects stale or incompatible selections',async()=>{
+    const latest=(await pool.query("SELECT * FROM contract_template WHERE template_key='ffm-nda-v1' AND active=true")).rows[0];
+    const earlier=randomUUID();
+    await pool.query(`INSERT INTO contract_template(id,template_key,template_version,name,file_name,mime_type,content,checksum,tags,active,family_id,document_type,template_format,field_schema,editor_snapshot)
+      SELECT $1,template_key,'test-previous',name,file_name,mime_type,content,checksum,tags,0,family_id,document_type,template_format,field_schema,editor_snapshot
+      FROM contract_template WHERE id=$2`,[earlier,latest.id]);
+    const {contract:c}=await contracts.create({requestId:randomUUID(),values:completeValues(),templateFamilyId:latest.family_id,pinnedTemplateId:earlier});
+    expect((await contracts.getContract(c.id)).pinnedTemplateId).toBe(earlier);
+    const {contract:copy}=await contracts.duplicate(c.id,{requestId:randomUUID()});
+    expect(copy.pinnedTemplateId).toBe(earlier);
+    await expect(contracts.enqueueBatch({requestId:randomUUID(),contracts:[{id:c.id,expectedVersion:c.version,templateId:latest.id}]})).rejects.toMatchObject({code:'template_version_conflict'});
+    await expect(contracts.update(c.id,{expectedVersion:c.version,values:c.values,pinnedTemplateId:randomUUID()})).rejects.toMatchObject({code:'template_unavailable'});
+    const single=await contracts.enqueueGeneration(c.id,{requestId:randomUUID(),expectedVersion:c.version});
+    const batch=await contracts.enqueueBatch({requestId:randomUUID(),contracts:[{id:copy.id,expectedVersion:copy.version}]});
+    for(const {job} of [single,batch]){
+      const item=(await pool.query('SELECT template_id FROM document_job_item WHERE job_id=$1',[job.id])).rows[0];
+      expect(item.template_id).toBe(earlier);
+    }
+    const {contract:changed}=await contracts.update(c.id,{values:c.values,expectedVersion:c.version,pinnedTemplateId:latest.id});
+    expect(changed.version).toBe(c.version+1);
+    expect(changed.pinnedTemplateId).toBe(latest.id);
+    await expect(contracts.enqueueBatch({requestId:randomUUID(),contracts:[{id:c.id,expectedVersion:c.version}]})).rejects.toMatchObject({code:'version_conflict'});
+  });
+
 });

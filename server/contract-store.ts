@@ -229,6 +229,7 @@ function mapContract(row: Record<string, any>): Contract {
     supplierId: row.supplier_id ?? null,
     projectId: row.project_id ?? null,
     templateFamilyId: row.template_family_id ?? null,
+    pinnedTemplateId: row.pinned_template_id ?? null,
     customValues: normalizeCustomValues(row.custom_values),
     values: normalizeContractValues(row.values),
     linkedNdaId,
@@ -409,6 +410,7 @@ async function insertContract(
     supplierId?: string | null;
     projectId?: string | null;
     templateFamilyId?: string | null;
+    pinnedTemplateId?: unknown;
     customValues?: Record<string, string>;
   } = {},
 ): Promise<Contract> {
@@ -417,12 +419,13 @@ async function insertContract(
   if (type === 'eoi' && (!options.supplierId || !options.projectId)) {
     throw badRequest('EOI documents require a supplier and project.', 'document_association_required');
   }
+  const pin = await validateTemplatePin(client,options.pinnedTemplateId,type,options.templateFamilyId??null);
   const result = await client.query(
     `INSERT INTO contract(id,version,status,"values",linked_nda_id,linked_nda_historical_id,document_type,
-       supplier_id,project_id,template_family_id,custom_values,created_at,updated_at)
-     VALUES($1,1,'draft',$2,$3,$3,$4,$5,$6,$7,$8,now(),now()) RETURNING *`,
+       supplier_id,project_id,template_family_id,custom_values,pinned_template_id,created_at,updated_at)
+     VALUES($1,1,'draft',$2,$3,$3,$4,$5,$6,$7,$8,$9,now(),now()) RETURNING *`,
     [id, JSON.stringify(values), linkedNdaId, type, options.supplierId ?? null, options.projectId ?? null,
-      options.templateFamilyId ?? null, JSON.stringify(options.customValues ?? {})],
+      options.templateFamilyId ?? null, JSON.stringify(options.customValues ?? {}),pin],
   );
   const stored = result.rows[0].reference_code ? result.rows[0] : (await client.query('SELECT * FROM contract WHERE id=$1',[id])).rows[0];
   await addActivity(client, id, 'created', {
@@ -451,6 +454,19 @@ async function activeTemplate(
     if(selected.family_id && !(await client.query('SELECT 1 FROM template_family WHERE id=$1 AND active=true',[selected.family_id])).rows[0]) throw badRequest('This template family is unavailable.', 'template_unavailable');
   }
   return result.rows[0];
+}
+
+async function validateTemplatePin(client:PoolClient,id:unknown,type:DocumentType,familyId:string|null):Promise<string|null>{
+  if(id==null||id==='')return null;
+  if(typeof id!=='string'||!familyId)throw badRequest('Choose a template family and published version.','template_unavailable');
+  return (await activeTemplate(client,id,type,familyId)).id;
+}
+
+function generationTemplateId(row:Record<string,any>,requested:unknown):unknown{
+  if(row.pinned_template_id&&requested!=null&&requested!==row.pinned_template_id){
+    throw conflict('The requested version differs from the saved template. Save the draft and review the version again.','template_version_conflict');
+  }
+  return row.pinned_template_id??requested;
 }
 
 async function generationCustomValues(client: PoolClient, row: Record<string, any>): Promise<Record<string,string>> {
@@ -640,7 +656,7 @@ export class PgContractStore {
         latest_generation_job_id:latest.job_id??null,latest_generation_complete:latest.pdf_artifact_id!==null,
         latest_generation_matches_draft:stable(normalizeContractValues(latest.values_snapshot))===stable(normalizeContractValues(row.values))
           &&stable(normalizeCustomValues(latest.custom_values_snapshot))===stable(custom)
-          &&(latest.supplier_id_snapshot??null)===(row.supplier_id??null)
+          &&(!row.pinned_template_id||latest.template_id===row.pinned_template_id)
           &&(latest.project_id_snapshot??null)===(row.project_id??null)
           &&(latest.template_family_id_snapshot??null)===(row.template_family_id??null)});
     }
@@ -700,7 +716,7 @@ export class PgContractStore {
     const type = requestedDocumentType(input.documentType);
     const validation = validateContractValues(input.values ?? (type === 'eoi' ? createEoiDefaults() : createFfmContractDefaults()), 'draft');
     if (validation.errors.length) throw badRequest(validation.errors.map((issue) => issue.message).join(' '), 'validation_failed');
-    const options = { documentType:type, supplierId:nullableId(input.supplierId,'supplierId'), projectId:nullableId(input.projectId,'projectId'), templateFamilyId:nullableTemplateFamilyId(input.templateFamilyId) };
+    const options = { documentType:type, supplierId:nullableId(input.supplierId,'supplierId'), projectId:nullableId(input.projectId,'projectId'), templateFamilyId:nullableTemplateFamilyId(input.templateFamilyId),pinnedTemplateId:input.pinnedTemplateId };
     const customValues = normalizeCustomValues(input.customValues);
     return withTransaction(this.pool, (client) => idempotent(client, rid, 'contract.create', input, async () => {
       await validateAssociations(client, options);
@@ -750,12 +766,14 @@ export class PgContractStore {
       };
       if (options.documentType !== (row.document_type ?? 'nda')) throw conflict('Document type cannot be changed after a draft is created.', 'document_type_immutable');
       await validateAssociations(client,options);
+      const pin=await validateTemplatePin(client,Object.hasOwn(input,'pinnedTemplateId')?input.pinnedTemplateId:
+        (options.templateFamilyId===row.template_family_id?row.pinned_template_id:null),options.documentType,options.templateFamilyId);
       const customValues = Object.hasOwn(input,'customValues') ? normalizeCustomValues(input.customValues) : normalizeCustomValues(row.custom_values);
-      if (stable({values:normalizeContractValues(row.values),supplierId:row.supplier_id??null,projectId:row.project_id??null,templateFamilyId:row.template_family_id??null,customValues:normalizeCustomValues(row.custom_values)})
+      if ((row.pinned_template_id??null)===pin && stable({values:normalizeContractValues(row.values),supplierId:row.supplier_id??null,projectId:row.project_id??null,templateFamilyId:row.template_family_id??null,customValues:normalizeCustomValues(row.custom_values)})
         === stable({values:validation.values,supplierId:options.supplierId,projectId:options.projectId,templateFamilyId:options.templateFamilyId,customValues})) return { contract: mapContract(row) };
       const result = await client.query(
-        `UPDATE contract SET version=version+1,"values"=$2,supplier_id=$3,project_id=$4,template_family_id=$5,custom_values=$6,updated_at=now() WHERE id=$1 RETURNING *`,
-        [id, JSON.stringify(validation.values),options.supplierId,options.projectId,options.templateFamilyId,JSON.stringify(customValues)],
+        `UPDATE contract SET version=version+1,"values"=$2,supplier_id=$3,project_id=$4,template_family_id=$5,custom_values=$6,pinned_template_id=$7,updated_at=now() WHERE id=$1 RETURNING *`,
+        [id, JSON.stringify(validation.values),options.supplierId,options.projectId,options.templateFamilyId,JSON.stringify(customValues),pin],
       );
       await addActivity(client, id, 'updated');
       return { contract: mapContract({ ...row, ...result.rows[0] }) };
@@ -769,7 +787,7 @@ export class PgContractStore {
       const source = await lockedContract(client, id);
       return { contract: await insertContract(client, normalizeContractValues(source.values),null,{
         documentType:source.document_type??'nda',supplierId:source.supplier_id??null,projectId:source.project_id??null,
-        templateFamilyId:source.template_family_id??null,customValues:normalizeCustomValues(source.custom_values),
+        templateFamilyId:source.template_family_id??null,pinnedTemplateId:source.pinned_template_id??null,customValues:normalizeCustomValues(source.custom_values),
       }) };
     }));
   }
@@ -858,7 +876,7 @@ export class PgContractStore {
       const validation = validateContractValues(row.values, type === 'nda' ? 'export' : 'draft');
       if (validation.errors.length) throw badRequest(validation.errors.map((issue) => `${issue.field}: ${issue.message}`).join(' '), 'validation_failed');
       await validateAssociations(client,{documentType:type,supplierId:row.supplier_id??null,projectId:row.project_id??null,templateFamilyId:row.template_family_id??null});
-      const template = await activeTemplate(client, input.templateId, type, row.template_family_id ?? null);
+      const template = await activeTemplate(client, generationTemplateId(row,input.templateId), type, row.template_family_id ?? null);
       return { jobId: await enqueue(client, [{ row, values: validation.values, template,customValues:await generationCustomValues(client,row) }]) };
     }));
     return { job: await this.getJob(result.jobId) };
@@ -890,7 +908,7 @@ export class PgContractStore {
         await validateAssociations(client,{documentType:type,supplierId:row.supplier_id??null,projectId:row.project_id??null,templateFamilyId:row.template_family_id??null});
         const selected = batchContracts.find((candidate: unknown) => isObject(candidate) && candidate.id === row.id);
         const item = isObject(selected) ? selected : {};
-        const template = await activeTemplate(client, item.templateId ?? input.templateId, type, row.template_family_id ?? null);
+        const template = await activeTemplate(client, generationTemplateId(row,item.templateId ?? input.templateId), type, row.template_family_id ?? null);
         frozenBytes += Number(template.content.length);
         if (frozenBytes > MAX_BATCH_BYTES) throw badRequest('The batch exceeds the 250 MiB frozen-template limit.', 'batch_too_large');
         entries.push({ row, values: validation.values, template,customValues:await generationCustomValues(client,row) });
@@ -1130,9 +1148,9 @@ export class PgContractStore {
       if ((row.document_type ?? 'nda') === 'eoi') {
         const updated = await client.query(
           `UPDATE contract SET version=version+1,status='signed',"values"=$2,signed_version_id=$3,
-             supplier_id=$4,project_id=$5,template_family_id=$6,custom_values=$7,signed_at=now(),updated_at=now()
+             supplier_id=$4,project_id=$5,template_family_id=$6,custom_values=$7,pinned_template_id=$8,signed_at=now(),updated_at=now()
              WHERE id=$1 RETURNING *`,
-          [id,JSON.stringify(values),input.versionId,signedSupplierId,signedProjectId,signedFamilyId,JSON.stringify(signedCustomValues)],
+          [id,JSON.stringify(values),input.versionId,signedSupplierId,signedProjectId,signedFamilyId,JSON.stringify(signedCustomValues),signedFamilyId?generated.rows[0].template_id:null],
         );
         await addActivity(client,id,'signed-confirmed',{versionId:input.versionId,documentType:'eoi'});
         return {contract:mapContract({...row,...updated.rows[0]}),recordId:null,revision:workspace.rows[0].revision};
@@ -1191,9 +1209,9 @@ export class PgContractStore {
       const updated = await client.query(
         `UPDATE contract SET version=version+1,status='signed',"values"=$2,linked_nda_id=$3,
           linked_nda_historical_id=COALESCE(linked_nda_historical_id,$3),signed_version_id=$4,
-          supplier_id=$5,project_id=$6,template_family_id=$7,custom_values=$8,signed_at=now(),updated_at=now()
+          supplier_id=$5,project_id=$6,template_family_id=$7,custom_values=$8,pinned_template_id=$9,signed_at=now(),updated_at=now()
          WHERE id=$1 RETURNING *`,
-        [id, JSON.stringify(values), recordId, input.versionId,signedSupplierId,signedProjectId,signedFamilyId,JSON.stringify(signedCustomValues)],
+        [id, JSON.stringify(values), recordId, input.versionId,signedSupplierId,signedProjectId,signedFamilyId,JSON.stringify(signedCustomValues),signedFamilyId?generated.rows[0].template_id:null],
       );
       await addActivity(client, id, 'signed-confirmed', { versionId: input.versionId, recordId });
       return { contract: mapContract({ ...row, ...updated.rows[0] }), recordId, revision };

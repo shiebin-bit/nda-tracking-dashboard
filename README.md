@@ -27,7 +27,7 @@
 
 **Desktop edition:** this source revision targets a standalone Windows x64 installer with a bundled runtime, per-user SQLite database and local PDF conversion. Users download the installer from GitHub Releases rather than cloning the repository or installing Docker. See the [Windows installation and recovery guide](docs/WINDOWS_DESKTOP.md).
 
-Download the [v0.2.0-beta.6 Windows preview](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.6) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates; your local records, uploaded templates, signed files and email credentials are not included in the release.
+Download [NDA Tracker v0.2.0 for Windows x64](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0) and follow the [English installation guide](docs/INSTALL.md). The installer includes the runtime and PDF converter. New users receive an empty personal workspace with packaged templates. Local records, custom templates, signed files and email credentials stay on your computer.
 
 The previous PostgreSQL/Docker edition is preserved at commit [`f51e672`](https://github.com/shiebin-bit/nda-tracking-dashboard/commit/f51e672). Docker commands in older guides apply to that version. Do not rebuild an existing PostgreSQL deployment from this desktop source before migrating its data.
 
@@ -61,7 +61,9 @@ Users select an NDA or EOI template, prepare documents, generate files and keep 
 - Select text to bind a field, replace repeated text, undo edits and inspect field locations
 - DOCX paragraph/cell editing with preserved run styles, plus fixed-layout PDF field placement and bold field values
 - Controlled Word paragraph and simple table-row insertion/deletion, with field-impact confirmation and preview before publishing
-- Published-version selection when creating a document or generating from its editor
+- Saved template selections for new drafts, copies, individual generation and batches. Older unpinned drafts follow the latest version until you choose a specific version.
+- Review batch contents before generation. Filtered-out selections are excluded unless you include them.
+- When switching suppliers, use the new profile or keep the existing recipient text. The editor flags company name differences.
 - Up to ten CC recipients for the daily reminder digest
 
 ## Workspace Snapshot
@@ -141,7 +143,7 @@ The worker checks on startup and every minute. SQLite stores the daily task and 
 
 **Submitted** means Brevo accepted the request. Actual delivery must be checked in the mailbox or Brevo logs. Test emails have a `[TEST]` subject, contain example content, omit CC, and do not consume the daily reminder task.
 
-In **Settings → Desktop workspace**, choose whether closing the window hides NDA Tracker in the system tray or quits completely. Hiding keeps reminder checks running; quitting stops the background service. **The computer and NDA Tracker must remain running.** Double-click the tray icon to reopen, or choose **Quit NDA Tracker** from its menu to stop. Sending email requires internet access; local editing and PDF generation do not.
+In **Settings → Application**, choose whether closing the window hides NDA Tracker in the system tray or quits completely. Hiding keeps reminder checks running; quitting stops the background service. **The computer and NDA Tracker must remain running.** Double-click the tray icon to reopen, or choose **Quit NDA Tracker** from its menu to stop. Sending email requires internet access; local editing and PDF generation do not.
 
 ### Date calculation
 
@@ -240,13 +242,13 @@ Current limits:
 
 ## Quick Start
 
-1. Download the Windows x64 installer from the [v0.2.0-beta.1 preview release](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.1). The runtime and PDF converter are included; no separate dependency installation is needed. This preview is unsigned; company application policies may require IT approval.
+1. Download the Windows x64 installer from the [GitHub Releases page](https://github.com/shiebin-bit/nda-tracking-dashboard/releases). The runtime and PDF converter are included; no separate dependency installation is needed. The installer is unsigned. Company application policies may require IT approval.
 2. Install and open **NDA Tracker**. No separate Docker, Node.js or database installation is needed.
 3. Add suppliers/projects and documents, or import Excel. A fresh installation starts empty.
-4. In **Settings → Desktop workspace**, configure your own Brevo connection and optional Windows startup.
+4. In **Settings → Email**, configure your own Brevo connection. Choose optional Windows startup under **Settings → Application**.
 5. Save reminder recipients/rules and enable automatic reminders when ready.
 
-The complete installer includes the PDF converter. Preview builds are unsigned; company application-control rules may require IT approval. See [Windows installation, upgrade and recovery](docs/WINDOWS_DESKTOP.md) for full instructions.
+The complete installer includes the PDF converter. Windows builds are unsigned. Company application-control rules may require IT approval. See [Windows installation, upgrade and recovery](docs/WINDOWS_DESKTOP.md) for full instructions.
 
 ## Personal Data and Recovery
 

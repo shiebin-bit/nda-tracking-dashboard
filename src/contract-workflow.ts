@@ -1,12 +1,13 @@
 import type {Contract, ContractValues, ContractVersion, DocumentJob} from './contract-types';
 import {normalizeContractValues,normalizeCustomValues} from './contract-core';
 
-export function generationMatchesDraft(version:Pick<ContractVersion,'values'|'customValues'|'supplierId'|'projectId'|'templateFamilyId'>,draft:Pick<Contract,'values'|'customValues'|'supplierId'|'projectId'|'templateFamilyId'>):boolean {
+export function generationMatchesDraft(version:Pick<ContractVersion,'values'|'customValues'|'supplierId'|'projectId'|'templateFamilyId'> & {templateId?:string},draft:Pick<Contract,'values'|'customValues'|'supplierId'|'projectId'|'templateFamilyId'|'pinnedTemplateId'>):boolean {
   const custom=(values:Record<string,string>)=>JSON.stringify(Object.entries(normalizeCustomValues(values)).sort(([a],[b])=>a.localeCompare(b)));
   return JSON.stringify(normalizeContractValues(version.values))===JSON.stringify(normalizeContractValues(draft.values))
     && custom(version.customValues)===custom(draft.customValues)
     && version.projectId===draft.projectId
-    && version.templateFamilyId===draft.templateFamilyId;
+    && version.templateFamilyId===draft.templateFamilyId
+    && (!draft.pinnedTemplateId||draft.pinnedTemplateId===version.templateId);
 }
 
 export type ContractStage = 'draft' | 'generating' | 'pdf-incomplete' | 'awaiting-copy' | 'awaiting-confirmation' | 'signed' | 'signed-missing-file';

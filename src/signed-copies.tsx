@@ -11,6 +11,7 @@ const time=(value:string)=>new Intl.DateTimeFormat('en-MY',{dateStyle:'medium',t
 const size=(bytes:number)=>bytes<1024*1024?`${Math.ceil(bytes/1024)} KB`:`${(bytes/(1024*1024)).toFixed(1)} MiB`;
 
 export function SignedCopyPanel({contract,busy,dirty,onUpload,onConfirm}:{contract:ContractDetails|null;busy:boolean;dirty:boolean;onUpload:()=>void;onConfirm:()=>void}){
+  const canUpload=contract?.versions.some(v=>v.complete&&(contract.status!=='signed'||v.id===contract.signedVersionId));
   const [selected,setSelected]=useState('');
   const frame=useRef<HTMLIFrameElement>(null);
   useEffect(()=>setSelected(contract?.currentSignedFileId??''),[contract?.id,contract?.currentSignedFileId]);
@@ -21,7 +22,7 @@ export function SignedCopyPanel({contract,busy,dirty,onUpload,onConfirm}:{contra
   const print=()=>{if(!file)return;try{if(!frame.current?.contentWindow)throw new Error();frame.current.contentWindow.focus();frame.current.contentWindow.print();}catch{window.open(signedFileUrl(file.id),'_blank','noopener,noreferrer');}};
   return <section className="signed-copy-panel" aria-label="Signed copy">
     <div className="contract-preview-heading"><h2>Signed copy</h2><Badge tone={file?'green':contract?.status==='signed'?'amber':'gray'}>{!file?contract?.status==='signed'?'File missing':'Not uploaded':current?contract?.status==='signed'?'Saved':'Awaiting confirmation':'Previous copy'}</Badge></div>
-    {!file?<p className="signed-copy-intro">{contract?.status==='signed'?`This ${contract.documentType.toUpperCase()} is already marked Signed. Upload its final PDF to complete the file record; existing tracking stays unchanged.`:'After everyone has signed, upload one complete PDF here. Generated drafts are kept separately.'}</p>:<>
+    {!canUpload&&!file?<p className="signed-copy-intro">Generate a PDF first. You can upload the signed copy here when it is ready.</p>:!file?<p className="signed-copy-intro">{contract?.status==='signed'?`This ${contract.documentType.toUpperCase()} is already marked Signed. Upload its final PDF to complete the file record; existing tracking stays unchanged.`:'After everyone has signed, upload one complete PDF here. Generated drafts are kept separately.'}</p>:<>
       <label className="field">Saved signed copy<select aria-label="Saved signed copy" value={file.id} onChange={e=>setSelected(e.target.value)}>{files.map(f=><option key={f.id} value={f.id}>Copy {f.ordinal} · {time(f.uploadedAt)}{f.id===contract?.currentSignedFileId?' · Current':''}</option>)}</select></label>
       <p className="signed-file-name">{file.originalFileName}</p><p className="contract-help">{size(file.sizeBytes)} · Generated version {version?.ordinal??'—'} · Uploaded by {file.uploadedBy}</p>
       <div className="contract-actions"><a className="button secondary" href={signedFileUrl(file.id,true)}><Download size={15}/>Signed PDF</a><button className="button secondary" onClick={print}><Printer size={15}/>Print signed copy</button></div>
@@ -29,11 +30,10 @@ export function SignedCopyPanel({contract,busy,dirty,onUpload,onConfirm}:{contra
       <a className="text-button" href={signedFileUrl(file.id)} target="_blank" rel="noreferrer">Open signed PDF in a new tab</a>
       {!current&&<p className="notice amber">This is a previous upload. <button className="text-button" onClick={()=>setSelected(contract?.currentSignedFileId??'')}>Show current copy</button></p>}
     </>}
-    <div className="signed-copy-primary"><button className={`button ${file?'secondary':'primary'}`} disabled={busy||dirty||!contract} onClick={onUpload}><Upload size={16}/>{file?'Replace signed copy':'Upload signed copy'}</button>
+    <div className="signed-copy-primary">{canUpload&&<button className={`button ${file?'secondary':'primary'}`} disabled={busy||dirty||!contract} onClick={onUpload}><Upload size={16}/>{file?'Replace signed copy':'Upload signed copy'}</button>}
       {file&&current&&contract?.status==='draft'&&<button className="button primary" disabled={busy||dirty||!version?.complete} onClick={onConfirm}>{contract.documentType==='eoi'?'Confirm signed EOI':'Confirm signed & start tracking'}</button>}
     </div>
-    {dirty&&<p className="contract-help">Save or discard form changes before uploading or confirming.</p>}
-    {!contract&&<p className="contract-help">Save this draft and generate Word & PDF first.</p>}
+    {dirty&&canUpload&&<p className="contract-help">Save or discard form changes before uploading or confirming.</p>}
     {files.length>1&&<p className="contract-help">All {files.length} uploaded copies are kept. Replacing the file does not change tracking details.</p>}
   </section>;
 }

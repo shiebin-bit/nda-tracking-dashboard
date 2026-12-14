@@ -1,10 +1,10 @@
 # NDA Tracker — Windows Installation Guide
 
-This guide applies to the **v0.2.0-beta.6 Windows x64 preview**.
+This guide applies to the **v0.2.0 Windows x64 application**.
 
 ## Install and open
 
-1. Download `NDA-Tracker-Setup-0.2.0-beta.6-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases/tag/v0.2.0-beta.6).
+1. Download `NDA-Tracker-Setup-0.2.0-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases).
 2. Run the installer, choose an installation folder and finish setup.
 3. Open **NDA Tracker** from the desktop shortcut or Start menu.
 
@@ -15,31 +15,35 @@ Each Windows user starts with an independent, empty workspace. Default NDA and E
 ## Set up email reminders
 
 1. Obtain your own Brevo API key and verify your sender address in Brevo.
-2. Open **Settings → Desktop workspace** and save your API key and verified sender address.
-3. Save the recipient, optional CC addresses, reminder milestones and daily check time in Malaysia time.
-4. Send a test email when ready, then enable automatic reminders.
+2. Open **Settings → Email** and save your API key and verified sender address.
+3. Open **Settings → Reminders** and save the recipient, optional CC addresses, reminder milestones and daily check time in Malaysia time.
+4. Use **Settings → Email** to send a test email. After confirming delivery, enable automatic reminders under **Reminders**.
 
 New workspaces start with reminders disabled and no email credentials. Changing the email connection pauses reminders; review the settings before enabling them again.
 
 ## Keep reminders running
 
-Open **Settings → Desktop workspace → Startup & system tray**. **When I close the window** offers two choices: **Hide to system tray** keeps reminder checks running; **Quit completely** stops the application and reminders. Existing installations keep the hide-to-tray behavior by default. Unsaved changes require confirmation before quitting. Reminder checks require the computer to be awake. Sending email requires an internet connection.
+Open **Settings → Application → Startup & system tray**. **When I close the window** offers two choices: **Hide to system tray** keeps reminder checks running; **Quit completely** stops the application and reminders. Existing installations keep the hide-to-tray behavior by default. Unsaved changes require confirmation before quitting. Reminder checks require the computer to be awake. Sending email requires an internet connection.
 
 Enable **Start with Windows** to start quietly in the tray after signing in. This preference is optional and is kept unchanged during an update. Double-click the tray icon to reopen the window, or right-click it for Open, Hide and Quit. **Quit NDA Tracker** always stops the application completely, regardless of the close-window preference.
 
 ## Back up and update
 
-Open **Settings → Desktop workspace → Application updates**. Choose **Check for updates**, then **Download update** when a newer version is available. After the download, save your work and choose **Install and restart**. Confirm the native dialog to continue. The app finishes background work and saves a verified complete safety backup before starting the installer. Downloads and installation never start automatically; normal Quit does not install a downloaded update.
+Open **Settings → Application → Application updates**. Choose **Check for updates**, then **Download update** when a newer version is available. After the download, save your work and choose **Install and restart**. Confirm the native dialog to continue. The app finishes background work and saves a verified complete safety backup before starting the installer. Downloads and installation never start automatically; normal Quit does not install a downloaded update.
 
-Version beta.5 and earlier need one manual installation of beta.6 into the existing application folder to gain these controls. Later releases can be installed from inside the app. This preview checks both beta and stable releases. Internet access to GitHub is required for checking and downloading; a failed check does not stop local work.
+If you have **v0.2.0-beta.6**, open **Settings → Desktop workspace → Application updates** and check for updates. If you have **beta.5 or earlier**, install v0.2.0 directly into your current application folder. You can skip intermediate versions.
 
-Use **Save complete backup** to keep an additional copy of your records, templates and contract files on another approved drive. Installing an update preserves your personal data folder, Windows startup preference and email connection.
+The first launch upgrades the local database and saves a verified copy of the previous database in `backups/migrations`. Keep that copy if you need to return to an earlier version. The upgraded database requires v0.2.0 or later.
+
+Starting with v0.2.0, the app checks for stable releases. Checking and downloading require GitHub access. You can continue working locally if a check fails.
+
+Use **Settings → Backups → Save complete backup** to keep an additional copy of your records, templates and contract files on another approved drive. Installing an update preserves your personal data folder, Windows startup preference and email connection.
 
 Personal data is stored at `%LOCALAPPDATA%\NDA Tracker`. Do not copy the live database file while the application is running; use the complete-backup button instead. The Brevo API key is protected for the current Windows user and is excluded from database backups.
 
-## Preview limitations and existing data
+## Installation limits and existing data
 
-This is an unsigned Windows x64 preview. Company computers may require IT approval. A clean Windows virtual machine and company application-control policies have not yet been verified. Review generated contracts before sending them for signature.
+The Windows x64 installer is unsigned. Company computers may require IT approval. A clean Windows virtual machine and company application-control policies have not yet been verified. Review generated contracts before sending them for signature.
 
 Existing Docker/PostgreSQL data is not automatically imported or changed by this installer. It requires a separate migration. Avoid enabling reminders in two copies containing the same records.
 

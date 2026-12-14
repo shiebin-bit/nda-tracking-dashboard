@@ -104,6 +104,7 @@ export interface Contract {
   supplierId: string | null;
   projectId: string | null;
   templateFamilyId: string | null;
+  pinnedTemplateId?: string | null;
   customValues: Record<string, string>;
   values: ContractValues;
   linkedNdaId: string | null;

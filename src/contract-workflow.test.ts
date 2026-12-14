@@ -12,6 +12,8 @@ describe('contract workflow guidance',()=>{
     expect(generationMatchesDraft(saved,{...saved,customValues:{b:'two',a:'one'}})).toBe(true);
     expect(generationMatchesDraft(saved,{...saved,customValues:{a:'changed',b:'two'}})).toBe(false);
     expect(generationMatchesDraft(saved,{...saved,supplierId:'reclassified'})).toBe(true);
+    expect(generationMatchesDraft({...saved,templateId:'A'},{...saved,pinnedTemplateId:'B'})).toBe(false);
+    expect(generationMatchesDraft({...saved,templateId:'A'},{...saved,pinnedTemplateId:'A'})).toBe(true);
     for(const key of ['projectId','templateFamilyId'] as const)expect(generationMatchesDraft(saved,{...saved,[key]:'different'})).toBe(false);
   });
   it('moves through draft, generating, ready for signing, uploaded and confirmed without claiming active reminders',()=>{
