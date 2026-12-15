@@ -1,4 +1,5 @@
-const {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,dialog,shell,safeStorage,session,powerMonitor}=require('electron');
+const {createTaskAlerts,preferences}=require('./task-alerts.cjs');
+const {app,BrowserWindow,Menu,Tray,Notification,nativeImage,ipcMain,dialog,shell,safeStorage,session,powerMonitor}=require('electron');
 const {autoUpdater}=require('electron-updater');
 const {spawn}=require('node:child_process');
 const {randomBytes,randomUUID}=require('node:crypto');
@@ -12,6 +13,7 @@ const {createUpdateController}=require('./updater.cjs');
 const {launchVerifiedInstaller,prepareUpdateInstallLifecycle,recoverUpdateRuntime,stopBackendForUpdate}=require('./update-install.cjs');
 
 app.setName('NDA Tracker');
+if(process.platform==='win32')app.setAppUserModelId('my.nda-tracker.desktop');
 app.setPath('userData',process.env.NDA_DESKTOP_DATA_DIR?path.resolve(process.env.NDA_DESKTOP_DATA_DIR):path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'NDA Tracker'));
 const dataRoot=app.getPath('userData');
 const appRoot=path.resolve(__dirname,'..');
@@ -85,7 +87,30 @@ function showWindow(){
   win.on('closed',()=>{win=null;});win.once('ready-to-show',()=>win.show());void win.loadURL(origin);
 }
 function trusted(event){if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||new URL(event.senderFrame.url).origin!==origin)throw new Error('Untrusted desktop request.');}
-function desktopStatus(){return {version:app.getVersion(),dataDirectory:dataRoot,mailConfigured:!!settings.encryptedApiKey,senderEmail:settings.senderEmail||'',openAtLogin:app.getLoginItemSettings(loginItemSettings(process.execPath)).openAtLogin,closeAction:normalizeCloseAction(settings.closeAction),converterAvailable:existsSync(converter),backgroundRunning:!!backend,update:updateController?.getState()||{status:'disabled'}};}
+let activeAlert;
+function openActions(){
+  if(quitting||exiting||restarting)return;
+  showWindow();
+  if(!win||win.isDestroyed())return;
+  const target=win.webContents;
+  const open=()=>{if(!target.isDestroyed())target.send('desktop:open-actions');};
+  if(target.isLoadingMainFrame())target.once('did-finish-load',open);else open();
+}
+function notifyTasks(title,body){
+  const alert=new Notification({title,body,icon:path.join(__dirname,'nda-tracker.ico')});
+  activeAlert=alert;
+  alert.on('click',openActions);
+  alert.on('failed',()=>safeLog('Windows could not show the task reminder.'));
+  alert.on('close',()=>{if(activeAlert===alert)activeAlert=null;});
+  alert.show();
+}
+const taskAlerts=createTaskAlerts({
+  read:()=>settings,save:day=>mutateSettings(current=>({...current,lastTaskAlert:day})),
+  load:()=>backendRequest('task-counts'),notify:notifyTasks,
+  available:()=>windowReady&&!quitting&&!restarting&&!exiting&&!operationRunning&&backend?.connected&&Notification.isSupported(),
+});
+function checkTasks(force=false){void taskAlerts.tick(force).catch(()=>safeLog('Task reminder check failed.'));}
+function desktopStatus(){return {alerts:{...preferences(settings),supported:Notification.isSupported()},version:app.getVersion(),dataDirectory:dataRoot,mailConfigured:!!settings.encryptedApiKey,senderEmail:settings.senderEmail||'',openAtLogin:app.getLoginItemSettings(loginItemSettings(process.execPath)).openAtLogin,closeAction:normalizeCloseAction(settings.closeAction),converterAvailable:existsSync(converter),backgroundRunning:!!backend,update:updateController?.getState()||{status:'disabled'}};}
 async function requireSavedForms(){if(await win.webContents.executeJavaScript('document.documentElement.dataset.ndaDirty === "true"'))throw new Error('Save or discard your unsaved changes before changing the connection or restoring a backup.');}
 function hasFunctionalTray(){return !!tray&&!tray.isDestroyed();}
 function showMessageBox(options){
@@ -270,6 +295,16 @@ async function restoreBackup(){
 }
 function registerIpc(){
   const handlers={status:()=>desktopStatus(),folder:()=>shell.openPath(dataRoot),backup:manualBackup,restore:restoreBackup,
+    'task-alerts':async input=>{
+      if(typeof input?.enabled!=='boolean'||typeof input.time!=='string'||preferences({taskAlertTime:input.time}).time!==input.time)throw new Error('Choose a valid daily check time.');
+      await mutateSettings(current=>({...current,taskAlerts:input.enabled,taskAlertTime:input.time}));
+      checkTasks(true);
+      return desktopStatus();
+    },
+    'test-alert':()=>{
+      if(!Notification.isSupported())throw new Error('Windows notifications are unavailable.');
+      notifyTasks('NDA Tracker · Test notification','Click to open Action Center. No email was sent.');
+    },
     'report-pdf':async()=>{
       if(!await win.webContents.executeJavaScript("!!document.querySelector('#main[data-page=reports] .management-sheet')"))throw new Error('Open the management report before exporting.');
       return win.webContents.printToPDF({pageSize:'A4',landscape:true,printBackground:true,preferCSSPageSize:true});
@@ -311,7 +346,7 @@ function registerIpc(){
       }
       finally{restarting=false;win.setEnabled(true);}return desktopStatus();
     }};
-  for(const [name,handler] of Object.entries(handlers))ipcMain.handle(`desktop:${name}`,async(event,input)=>{trusted(event);const exclusive=['mail','backup','restore','update-install'].includes(name);const mutating=['startup','close-action','mail','backup','restore','update-install'].includes(name);if((mutating||name.startsWith('update-'))&&(completeQuit.isPending()||quitting))throw new Error('NDA Tracker is quitting.');if((exclusive||mutating)&&operationRunning)throw new Error('Another desktop operation is still running.');if(exclusive)operationRunning=true;try{return await handler(input);}finally{if(exclusive)operationRunning=false;}});
+  for(const [name,handler] of Object.entries(handlers))ipcMain.handle(`desktop:${name}`,async(event,input)=>{trusted(event);const exclusive=['mail','backup','restore','update-install'].includes(name);const mutating=['startup','close-action','task-alerts','mail','backup','restore','update-install'].includes(name);if((mutating||name.startsWith('update-'))&&(completeQuit.isPending()||quitting))throw new Error('NDA Tracker is quitting.');if((exclusive||mutating)&&operationRunning)throw new Error('Another desktop operation is still running.');if(exclusive)operationRunning=true;try{return await handler(input);}finally{if(exclusive)operationRunning=false;}});
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else{
@@ -322,7 +357,9 @@ else{
     const logPath=path.join(dataRoot,'desktop.log');const details=await fs.stat(logPath).catch(()=>null);if(details?.size>2*1024*1024)await fs.rename(logPath,`${logPath}.previous`).catch(()=>undefined);log=createWriteStream(logPath,{flags:'a'});
     tray=new Tray(nativeImage.createFromPath(path.join(appRoot,'public','ffm-logo.png')).resize({width:18,height:18}));tray.setToolTip('NDA Tracker · Background reminders');tray.on('double-click',()=>showWindow());
     tray.setContextMenu(Menu.buildFromTemplate([{label:'Open NDA Tracker',click:()=>showWindow()},{label:'Minimize to tray',click:()=>hideToTray()},{label:'Open data folder',click:()=>shell.openPath(dataRoot)},{type:'separator'},{label:'Quit NDA Tracker',click:()=>void completeQuit.request()}]));
-    initializeUpdater();const pendingUpdateNotice=await reconcilePendingUpdate();registerIpc();await startBackend();windowReady=true;powerMonitor.on('resume',()=>backend?.send({type:'wake'}));powerMonitor.on('shutdown',()=>{systemShutdown=true;quitting=true;});
+    initializeUpdater();const pendingUpdateNotice=await reconcilePendingUpdate();registerIpc();await startBackend();windowReady=true;
+    setInterval(()=>checkTasks(),60000).unref();checkTasks(true);
+    powerMonitor.on('resume',()=>{backend?.send({type:'wake'});checkTasks(true);});powerMonitor.on('shutdown',()=>{systemShutdown=true;quitting=true;});
     if(pendingShow||!process.argv.includes('--background'))showWindow();
     if(pendingUpdateNotice)setTimeout(()=>{void showMessageBox(pendingUpdateNotice);},500);
     if(updateController.getState().status!=='disabled')setTimeout(()=>{void updateController.check();},1_500);

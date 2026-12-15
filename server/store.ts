@@ -149,6 +149,29 @@ function checkVersion(record: NdaRecord, expected: unknown): void {
   if (record.version !== version) throw conflict('This NDA was changed by another session. Reload and try again.', 'version_conflict');
 }
 
+export async function renewRecord(client:PoolClient,id:string,expectedVersion:unknown,requestedFields:Fields,signed?:{supplierId:string|null}){
+  const ws=await workspace(client,true); const old=await findRecord(client,id); checkVersion(old,expectedVersion);
+  if(signed){
+    if(old.fields.Status!=='Pending')throw conflict('The previous agreement is no longer pending.','renewal_unavailable');
+    if((old.supplierId??null)!==signed.supplierId)throw conflict('The renewal and its previous agreement must have the same supplier.','supplier_mismatch');
+    const start=old.fields['Date of Agreement'];
+    if(typeof start==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(start)&&String(requestedFields['Date of Agreement'])<=start)
+      throw badRequest('The new agreement date must be after the previous agreement date.');
+  }
+  if((await client.query('SELECT id FROM nda_record WHERE renewed_from_id=$1 AND deleted_at IS NULL',[id])).rowCount)
+    throw conflict('This agreement already has an active renewal.','already_renewed');
+  const fresh=canonicalFields(requestedFields); fresh.Status='Pending'; fresh['No.']=Number(ws.next_number); if(!signed)validateNewFields(fresh,'form');
+  const resolved=canonicalFields(old.fields); resolved.Status='Resolved';
+  const now=new Date().toISOString(); const newId=randomUUID(); const pos=await positions(client);
+  await client.query(`UPDATE nda_record SET version=version+1,updated_at=$2,fields=$3,fingerprint=$4 WHERE id=$1`,[id,now,JSON.stringify(resolved),fingerprint(resolved)]);
+  await client.query(`INSERT INTO nda_record(id,position,version,source,created_at,updated_at,renewed_from_id,supplier_id,fields,fingerprint)
+    VALUES($1,$2,1,'renewal',$3,$3,$4,$5,$6,$7)`,[newId,pos.record,now,id,old.supplierId??null,JSON.stringify(fresh),fingerprint(fresh)]);
+  await client.query('UPDATE workspace SET next_number=next_number+1 WHERE id=1');
+  await insertHistory(client,{ndaId:id,type:'resolved-for-renewal',timestamp:now,actor:'Local user',summary:'Resolved original NDA during renewal.',changes:changesBetween(old.fields,resolved)},pos.history);
+  await insertHistory(client,{ndaId:newId,type:'renewed',timestamp:now,actor:'Local user',summary:'Created renewed NDA.',changes:changesBetween(null,fresh)},pos.history+1);
+  return {recordId:newId,workspace:await bump(client)};
+}
+
 export class PgNdaStore {
   constructor(
     private readonly pool: Pool,
@@ -222,6 +245,9 @@ export class PgNdaStore {
       if (!record.deletedAt) throw conflict('This NDA record is not in the Recycle Bin.', 'not_in_recycle_bin');
       checkVersion(record, expectedVersion);
       if (record.renewedFromId) {
+        if((await client.query('SELECT id FROM nda_record WHERE renewed_from_id=$1 AND deleted_at IS NULL',[record.renewedFromId])).rowCount){
+          throw conflict('Another active renewal already exists for this agreement.','already_renewed');
+        }
         const parent = await client.query('SELECT deleted_at FROM nda_record WHERE id=$1', [record.renewedFromId]);
         if (!parent.rows[0] || parent.rows[0].deleted_at) {
           throw conflict('Restore the renewal parent first.', 'renewal_parent_recycled');
@@ -333,17 +359,8 @@ export class PgNdaStore {
     const requestedFields = input.fields;
     assertFieldsShape(requestedFields);
     return withTransaction(this.pool, async (client) => {
-      const ws=await workspace(client,true); const old=await findRecord(client,id); checkVersion(old,input.expectedVersion);
-      const fresh=canonicalFields(requestedFields); fresh.Status='Pending'; fresh['No.']=Number(ws.next_number); validateNewFields(fresh,'form');
-      const resolved=canonicalFields(old.fields); resolved.Status='Resolved';
-      const now=new Date().toISOString(); const newId=randomUUID(); const pos=await positions(client);
-      await client.query(`UPDATE nda_record SET version=version+1,updated_at=$2,fields=$3,fingerprint=$4 WHERE id=$1`,[id,now,JSON.stringify(resolved),fingerprint(resolved)]);
-      await client.query(`INSERT INTO nda_record(id,position,version,source,created_at,updated_at,renewed_from_id,supplier_id,fields,fingerprint)
-        VALUES($1,$2,1,'renewal',$3,$3,$4,$5,$6,$7)`,[newId,pos.record,now,id,old.supplierId??null,JSON.stringify(fresh),fingerprint(fresh)]);
-      await client.query('UPDATE workspace SET next_number=next_number+1 WHERE id=1');
-      await insertHistory(client,{ndaId:id,type:'resolved-for-renewal',timestamp:now,actor:'Local user',summary:'Resolved original NDA during renewal.',changes:changesBetween(old.fields,resolved)},pos.history);
-      await insertHistory(client,{ndaId:newId,type:'renewed',timestamp:now,actor:'Local user',summary:'Created renewed NDA.',changes:changesBetween(null,fresh)},pos.history+1);
-      return snapshot(client,await bump(client));
+      const result=await renewRecord(client,id,input.expectedVersion,requestedFields);
+      return snapshot(client,result.workspace);
     });
   }
 

@@ -1,4 +1,5 @@
 import {useEffect,useState,useCallback,useRef} from 'react';
+import {desktop} from './desktop';
 import {ActionCenter,Reports,useManagement} from './management-pages';
 import {ListChecks,ChartNoAxesCombined,LayoutDashboard,Plus,History,Settings2,PanelLeftClose,Menu,FileSpreadsheet,ChevronRight,Check,Mail,AlertTriangle,X,Database,Files,Trash2,Building2,LayoutTemplate,FolderOpen,Search} from 'lucide-react';
 import {NdaRepository,ApiError} from './storage';
@@ -74,6 +75,12 @@ export function App(){
     return()=>window.removeEventListener('keydown',hotkey);
   },[data,busy]);
   const navigate=async(p:Page)=>{if(p===page&&p!=='input'){setMobile(false);return;}if((dirty||noteDirty||connectionDirty)&&!await confirmAction('Leave this form and discard unsaved changes?'))return;setDirty(false);setNoteDirty(false);setDetail(null);resetTargets();setPage(p);setMobile(false);if(p==='input')setEditor({key:Date.now()});window.scrollTo(0,0);};
+  useEffect(()=>desktop?.onOpenActions?.(()=>{
+    if(busy||dirty||noteDirty||connectionDirty||document.querySelector('dialog[open]')){
+      setToast({text:'Finish your current work, then open Action Center to review tasks.'});return;
+    }
+    setSearchOpen(false);setDetail(null);void navigate('actions');void load();
+  }));
   const openEditor=async(record?:NdaRecord,renewal=false)=>{if((dirty||connectionDirty||noteDirty)&&!await confirmAction('Discard unsaved changes?'))return;setDirty(false);setNoteDirty(false);setDetail(null);setEditor({record,renewal,key:Date.now()});setPage('input');setMobile(false);window.scrollTo(0,0);};
   const perform=async(task:()=>Promise<Snapshot>,message:string,conflictRecordId?:string,propagateError=false):Promise<boolean>=>{++snapshotRequest.current;setBusy(true);try{const snapshot=await task();++snapshotRequest.current;setData(snapshot);setFatal('');setToast({text:message});return true;}catch(e){if(propagateError)throw e;let text=e instanceof Error?e.message:'The change could not be saved.';if(conflictRecordId&&e instanceof ApiError&&e.code==='version_conflict'){try{const latest=await repo.load();if(latest.records.some(record=>record.id===conflictRecordId)){++snapshotRequest.current;setData(latest);text='This agreement changed in another window. The latest version is loaded; your note is kept. Review it and save again.';}}catch{text='This agreement changed, but the latest version could not be loaded. Your note is kept; reconnect and try again.';}}setToast({text,error:true});return false;}finally{setBusy(false);}};
   const save=async(fields:Fields)=>{const r=editor.record;const ok=await perform(()=>r?editor.renewal?repo.renew(r.id,r.version,fields):repo.update(r.id,r.version,fields):repo.create(fields),editor.renewal?'Renewal saved. The previous agreement is resolved.':r?'Agreement updated.':'Agreement created.');if(ok){setDirty(false);setPage('overview');setEditor({key:Date.now()});}return ok;};
@@ -125,7 +132,7 @@ export function App(){
       </main>
     </div>
     {searchOpen&&<GlobalSearch records={data.records} onOpen={target=>void jump(target)} onClose={()=>setSearchOpen(false)}/>}
-    {selected&&<DetailDrawer key={selected.id} record={selected} onSupplierChanged={()=>void load()} today={today} history={data.history.filter(h=>h.ndaId===selected.id)} onClose={()=>{setNoteDirty(false);setDetail(null);}} onEdit={()=>openEditor(selected)} onRenew={()=>openEditor(selected,true)} onStatus={()=>void changeStatus(selected)} onDelete={()=>void recycleAgreement(selected)} onAddNote={(text,requestId)=>perform(()=>repo.addFollowUp(selected.id,selected.version,text,requestId),'Follow-up note saved.',selected.id)} onDraftChange={setNoteDirty} onConfirmDiscard={()=>confirmAction('Discard the unsaved follow-up note?')} busy={busy}/>}
+    {selected&&<DetailDrawer records={data.records} onJump={target=>void jump(target)} key={selected.id} record={selected} onSupplierChanged={()=>void load()} today={today} history={data.history.filter(h=>h.ndaId===selected.id)} onClose={()=>{setNoteDirty(false);setDetail(null);}} onEdit={()=>openEditor(selected)} onRenew={()=>openEditor(selected,true)} onStatus={()=>void changeStatus(selected)} onDelete={()=>void recycleAgreement(selected)} onAddNote={(text,requestId)=>perform(()=>repo.addFollowUp(selected.id,selected.version,text,requestId),'Follow-up note saved.',selected.id)} onDraftChange={setNoteDirty} onConfirmDiscard={()=>confirmAction('Discard the unsaved follow-up note?')} busy={busy}/>}
     {showImport&&<ImportDialog records={data.records} onClose={()=>setShowImport(false)} onImport={async rows=>{const ok=await perform(()=>repo.importRows(rows),'Excel records imported.');if(ok)setShowImport(false);return ok;}} busy={busy}/>}
     {preview&&<EmailPreview data={data} today={today} onClose={()=>setPreview(false)} onSettings={()=>{setPreview(false);navigate('settings');}}/>}
     {confirmation&&<Modal title="Confirm change" onClose={()=>finishConfirmation(false)}><div className="dialog-body"><p>{confirmation.message}</p></div><div className="dialog-actions"><button className="button secondary" onClick={()=>finishConfirmation(false)}>Cancel</button><button className="button primary" onClick={()=>finishConfirmation(true)}>Confirm</button></div></Modal>}

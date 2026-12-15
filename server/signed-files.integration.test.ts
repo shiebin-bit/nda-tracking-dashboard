@@ -7,6 +7,9 @@ import { createFfmContractDefaults } from '../src/contract-core';
 import { PgContractStore, seedContractTemplates } from './contract-store';
 import { PgNdaStore } from './store';
 import { createHandler } from './app';
+import {PgSupplierStore} from './supplier-store';
+import {supplierPackage} from './supplier-package';
+import {taskCounts} from './task-alerts';
 import { sqliteTestPool } from './sqlite-test-helper';
 
 const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF');
@@ -28,7 +31,7 @@ describe('signed PDF SQLite integration', () => {
     return result;
   };
 
-  const addVersion = async (contractId: string, ordinal: number, snapshot = values(), complete = true) => {
+  const addVersion = async (contractId: string, ordinal: number, snapshot = values(), complete = true,projectId:string|null=null) => {
     const template = (await pool.query('SELECT * FROM contract_template WHERE active=true LIMIT 1')).rows[0];
     const docxId = randomUUID(); const pdfId = complete ? randomUUID() : null; const versionId = randomUUID();
     await pool.query(
@@ -43,10 +46,10 @@ describe('signed PDF SQLite integration', () => {
     );
     await pool.query(
       `INSERT INTO contract_version(id,contract_id,ordinal,template_id,template_key,template_version,template_checksum,
-       template_bytes,values_snapshot,docx_artifact_id,pdf_artifact_id,created_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now())`,
+       template_bytes,values_snapshot,docx_artifact_id,pdf_artifact_id,project_id_snapshot,created_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now())`,
       [versionId, contractId, ordinal, template.id, template.template_key, template.template_version,
-        template.checksum, template.content, JSON.stringify(snapshot), docxId, pdfId],
+        template.checksum, template.content, JSON.stringify(snapshot), docxId, pdfId,projectId],
     );
     return versionId;
   };
@@ -65,6 +68,51 @@ describe('signed PDF SQLite integration', () => {
 
   afterAll(async () => {
     await cleanup?.();
+  });
+
+  it('opens a single renewal draft, retains signed files and switches tracking only on confirmation',async()=>{
+    const directory=new PgSupplierStore(pool);
+    const supplier=await directory.createSupplier({supplierCode:'0009',companyName:'Signature QA'});
+    const project=await directory.createProject({name:'Project A / B'});
+    const original=values();
+    original.recipient.contact.name='Copied contact';
+    const {contract}=await contracts.create({requestId:randomUUID(),values:original,supplierId:supplier.id,projectId:project.id});
+    const first=await addVersion(contract.id,1,original,true,project.id);
+    const file=await upload(contract.id,1,first);
+    const confirmed=await contracts.confirmSigned(contract.id,{requestId:randomUUID(),expectedVersion:2,versionId:first,signedFileId:file.signedFile.id});
+    const parent=confirmed.recordId!;
+    const before=await ndas.state();
+    const start=()=>contracts.renewalDraft(parent,{requestId:randomUUID(),expectedVersion:1});
+    const [a,b]=await Promise.all([start(),start()]);
+    expect(a.contract.id).toBe(b.contract.id);
+    expect(a.contract).toMatchObject({linkedNdaId:null,supplierId:supplier.id,projectId:project.id,
+      values:{agreementDate:null,pic:'Lee',recipient:{contact:{name:'Copied contact'}}}});
+    const id=a.contract.id;
+    expect((await contracts.getContract(id)).renewal.parentId).toBe(parent);
+    expect((await ndas.state()).revision).toBe(before.revision);
+    const v=await addVersion(id,1,{...a.contract.values,agreementDate:'2027-10-24'},true,project.id);
+    await upload(id,1,v);
+    const replacement=await upload(id,2,v,randomUUID(),'updated.pdf');
+    expect((await taskCounts(pool,'2026-10-24')).review).toBe(1);
+    const plan=await supplierPackage(pool,supplier.id,false);
+    expect(plan.summary).toMatchObject({files:6,signedCopies:2,documents:2});
+    expect(plan.entries.filter(e=>e.path.includes('Awaiting confirmation'))).toHaveLength(1);
+    expect(plan.entries.every(e=>!e.path.includes('A / B'))).toBe(true);
+    expect((await supplierPackage(pool,supplier.id,true)).entries.filter(e=>e.path.includes('Replaced copies'))).toHaveLength(1);
+    const payload={requestId:randomUUID(),expectedVersion:3,parentVersion:1,versionId:v,signedFileId:replacement.signedFile.id};
+    await expect(contracts.confirmSigned(id,{...payload,parentVersion:5})).rejects.toMatchObject({code:'version_conflict'});
+    expect((await ndas.state()).revision).toBe(before.revision);
+    const result=await contracts.confirmSigned(id,payload);
+    expect(await contracts.confirmSigned(id,payload)).toEqual(result);
+    const after=(await ndas.state()).snapshot;
+    expect(after.records.filter(r=>r.renewedFromId===parent)).toHaveLength(1);
+    expect(after.records.find(r=>r.id===parent)?.fields.Status).toBe('Resolved');
+    expect(after.records.find(r=>r.id===result.recordId)).toMatchObject({source:'renewal',supplierId:supplier.id,fields:{Status:'Pending'}});
+    expect(after.history.filter(e=>e.ndaId===parent||e.ndaId===result.recordId).map(e=>e.type)).toContain('resolved-for-renewal');
+    expect((await contracts.getContract(contract.id)).currentSignedFileId).toBe(file.signedFile.id);
+    await expect(contracts.renewalDraft(parent,{requestId:randomUUID(),expectedVersion:2})).rejects.toMatchObject({code:'renewal_unavailable'});
+    await contracts.recycle(id,{requestId:randomUUID(),expectedVersion:4});
+    expect((await supplierPackage(pool,supplier.id,true)).entries).toHaveLength(3);
   });
 
   it('keeps versioned dispatch history and stops chasing as soon as a signed copy arrives',async()=>{

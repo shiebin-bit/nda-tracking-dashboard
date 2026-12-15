@@ -1,0 +1,15 @@
+.renewal-panel{border-block:1px solid var(--border);margin:18px 0;padding:16px 0;display:grid;justify-items:start;gap:10px}
+.renewal-panel h3,.renewal-panel p,.package-body h3,.package-body p{margin:0}
+.renewal-panel p,.renewal-panel small,.package-body p,.task-alert-settings .caption{font-size:13px;color:var(--muted);line-height:1.6}
+.renewal-panel small{font-size:12px}
+.renewal-panel .error-text{color:var(--red)}
+.package-actions{display:flex;flex-wrap:wrap;gap:8px}
+.supplier-documents .panel-heading{flex-wrap:wrap;gap:14px}
+.package-body.dialog-body,.task-alert-settings{display:grid;gap:16px}
+.package-body h3{overflow-wrap:anywhere}
+.package-body .button,.task-alert-settings .button{justify-self:start;text-decoration:none}
+.task-alert-settings{border-block:1px solid var(--border);padding:20px 0;margin:12px 0}
+.task-alert-settings h3,.task-alert-settings p{margin:0}
+.task-alert-settings input[type=time]{max-width:180px}
+.renewal-info{margin-bottom:12px}
+@media(max-width:650px){.drawer-actions{flex-wrap:wrap}.package-actions{width:100%}.package-actions .button{flex:1 1 160px}}

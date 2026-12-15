@@ -127,6 +127,7 @@ export interface Dispatch {
 }
 
 export interface ContractListItem extends Contract {
+  renewalReference?:string;
   dispatch?:Dispatch;
   latestGeneration: {
     id: string;
@@ -267,6 +268,7 @@ export interface ContractActivity {
 }
 
 export interface ContractDetails extends Contract {
+  renewal?:{parentId:string;reference:string;previousDocument:string|null};
   versions: ContractVersion[];
   signedFiles: SignedFileSummary[];
   activity: ContractActivity[];

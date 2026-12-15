@@ -2,6 +2,12 @@
 
 [English README](../README.md) · [运维与排错](OPERATIONS.md) · [开发说明](DEVELOPMENT.md)
 
+## v0.5.0 文件打包、协议续约与 Windows 通知
+
+- **Suppliers → 指定供应商 → Documents → Document package** 可下载 ZIP。按项目、NDA／EOI、文件编号归类，含生成过的 Word、PDF、当前签署件及清单。未确认的上传件单独存放。旧签署件默认排除，勾选 **Include replaced signed copies** 后才会加入。回收站内的文件和跟进备注不导出。对外分享前请检查草稿和机密资料。
+- **Overview → 打开 Pending 协议 → Open renewal draft**。首次会沿用登记资料和可用的上一份已签文件资料，协议日期留空。再次点击可继续同一份草稿。检查内容并生成文件，签署后上传 PDF。只有确认签署时才会把原协议改为 Resolved，建立并关联新的 Pending 协议。新日期须晚于原协议日期。已有签好的续约文件也可选择 **Renew manually** 直接登记。
+- **Settings → Application → Windows notifications** 默认关闭。勾选 **Daily Windows notification** 后，如有待办，每天按马来西亚时间汇总一次。默认 09:00，可自行修改。点击 **Test notification** 测试，点击通知打开 Action Center。电脑需保持唤醒，应用可隐藏至托盘。完全退出后不会检查，再次启动只检查当天。通知只显示数量，不含供应商名称，也不会改变 Brevo 邮件设置。
+
 ## v0.4.0 签署跟进、待办与报告
 
 1. 在 **Documents** 打开已经生成完整 PDF 的 NDA 或 EOI。把文件交给对方后点 **Mark as sent**，选择实际寄出的版本和日期。此按钮只记录交接，不会寄出邮件。

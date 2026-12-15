@@ -10,4 +10,5 @@ import './pdf-preview.css';
 import './workflow.css';
 import './projects.css';
 import './management.css';
+import './renewals.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

@@ -1,5 +1,5 @@
-import type {NdaRecord} from './core';
-import type {WorkspaceIndex,Project,IndexedDocument} from './supplier-types';
+import type {NdaRecord} from './core.js';
+import type {WorkspaceIndex,Project,IndexedDocument} from './supplier-types.js';
 
 export type EntityKind='supplier'|'project'|'document'|'agreement';
 export type Target={kind:EntityKind;id:string;focusSupplierId?:string};

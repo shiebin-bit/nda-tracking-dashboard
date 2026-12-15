@@ -88,6 +88,8 @@ There is no public manual-run scheduler endpoint. The backend owns the daily res
 | PATCH | `/contracts/:id` | `{expectedVersion, values}` |
 | DELETE | `/contracts/:id` | `{expectedVersion, requestId}` |
 | POST | `/contracts/:id/duplicate` | `{requestId}` |
+| POST | `/records/:id/renewal-draft` | `{requestId,expectedVersion}` creates or resumes a separate draft for a pending agreement. Its details include `renewal.parentId`. Send the previous agreement's current `parentVersion` to confirm-signed. The previous agreement is resolved and linked to the new record only upon successful confirmation. |
+| GET | `/suppliers/:id/package` | File counts and uncompressed size. Add `download=1` to stream a ZIP with manifest.json. Add `history=1` to include replaced uploads. Recycled documents are excluded. |
 | POST | `/records/:id/contract-draft` | `{requestId}`; linked draft from tracking |
 | POST | `/contracts/:id/refresh-from-record` | `{expectedVersion, requestId}` |
 | POST | `/contracts/imports/preflight` | `{rows: [{rowNumber, values}]}`; validation only |

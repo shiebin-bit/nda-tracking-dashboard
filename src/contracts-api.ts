@@ -68,7 +68,7 @@ export const contractsApi={
     if(!response.ok)throw new ContractApiError(data?.error?.message||`Upload failed (${response.status}).`,response.status,data?.error?.code,data?.error?.details);
     return data as {contract:Contract;signedFile:SignedFileSummary};
   },
-  sign:(id:string,body:{requestId:string;expectedVersion:number;versionId:string;signedFileId:string;agreementDate?:string;pic?:string})=>contractRequest<{contract:Contract;recordId:string|null;revision:string}>(`/contracts/${id}/confirm-signed`,body),
+  sign:(id:string,body:{requestId:string;expectedVersion:number;versionId:string;signedFileId:string;parentVersion?:number;agreementDate?:string;pic?:string})=>contractRequest<{contract:Contract;recordId:string|null;revision:string}>(`/contracts/${id}/confirm-signed`,body),
 };
 export const artifactUrl=(id:string,download=false,versionId?:string)=>{const query=new URLSearchParams();if(download)query.set('download','1');if(versionId)query.set('versionId',versionId);return `/api/document-artifacts/${encodeURIComponent(id)}/content${query.size?'?'+query.toString():''}`;};
 export const signedFileUrl=(id:string,download=false)=>`/api/contract-signed-files/${encodeURIComponent(id)}/content${download?'?download=1':''}`;

@@ -91,6 +91,18 @@ Use **Projects → New project** to enter a name, optional code and description.
 - **Archive** removes a project from new document choices. Existing documents, tracking and reminders stay intact. **Restore** makes the project available again.
 - Press **Ctrl+K** or use the search button to find a supplier, project, document or agreement by name or reference. Use the arrow keys and Enter to open a result, or Esc to dismiss search.
 
+## Package supplier files
+
+Choose **Suppliers → Documents → Document package**. Review the file count and download the ZIP. Each project has separate NDA and EOI folders, with generated versions and current signed PDFs grouped by document reference. Unconfirmed uploads have their own folder. Replaced copies are excluded unless you select **Include replaced signed copies**. Review the package before sharing. It can include drafts and confidential material.
+
+## Renew an agreement
+
+From **Overview**, open a pending agreement and choose **Open renewal draft**. Review the copied company, contact, supplier, project and template details. Enter the new date, generate a new version, then upload and confirm the signed PDF. The original agreement stays pending until confirmation. The register then resolves it and links a new pending agreement in one transaction. Use **Renew manually** for a renewal already signed outside this workflow.
+
+## Windows task reminders
+
+In **Settings → Application → Windows notifications**, set the daily time and enable the notification. The default is off, with 09:00 Malaysia time selected. Only task counts are sent to Windows. Click a notification to open Action Center. The app must be running, including in the system tray. If you sign in after the chosen time, the app checks the current day only. Windows notification permissions and Do not disturb affect what appears. Email reminders are independent.
+
 ## Follow up on signatures
 
 After sending a generated file outside NDA Tracker, open its document and select **Mark as sent**. Choose the version actually sent and record the handoff date. The next check defaults to seven days later. Change the date or clear it to keep the handoff without scheduling a reminder. **Update follow-up** saves a new history entry. Sending another version does not erase earlier entries.

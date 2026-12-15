@@ -1,3 +1,4 @@
+import {taskCounts} from './task-alerts.js';
 import { createServer } from 'node:http';
 import { createHandler } from './app.js';
 import { loadConfig } from './config.js';
@@ -45,6 +46,10 @@ if(config.desktopMode&&process.send){
     if(!message||typeof message!=='object')return;
     const input=message as {type?:string;id?:string;path?:string};
     if(input.type==='shutdown')void shutdown('desktop');
+    if(input.type==='task-counts'&&typeof input.id==='string'){
+      void taskCounts(pool).then(result=>process.send?.({type:'result',id:input.id,result}))
+        .catch(()=>process.send?.({type:'result',id:input.id,error:'Task summary unavailable.'}));
+    }
     if(input.type==='wake')void scheduler.tick();
     if(input.type==='backup'&&typeof input.path==='string'&&typeof input.id==='string'){
       void saveSqliteBackup(pool,input.path).then(result=>process.send?.({type:'result',id:input.id,result})).catch(error=>process.send?.({type:'result',id:input.id,error:error instanceof Error?error.message:'Backup failed.'}));

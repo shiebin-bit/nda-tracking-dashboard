@@ -31,6 +31,7 @@ import type {
 } from '../src/contract-types.js';
 import type { RecycledContract } from '../src/recycle-types.js';
 import {formatDocumentFilename,parseDocumentNamingSettings} from '../src/document-settings.js';
+import {renewRecord} from './store.js';
 import { withTransaction } from './db.js';
 import { badRequest, conflict, notFound } from './errors.js';
 import { renderContractDocx } from './document-worker.js';
@@ -247,6 +248,7 @@ function mapContract(row: Record<string, any>): Contract {
 function mapContractListItem(row: Record<string, any>): ContractListItem {
   return {
     ...mapContract(row),
+    renewalReference:row.renewal_reference??undefined,
     dispatch:row.status==='draft'&&!row.current_signed_file_id?row.details??undefined:undefined,
     latestGeneration: row.latest_generation_id ? {
       id: row.latest_generation_id,
@@ -677,6 +679,7 @@ export class PgContractStore {
       );
       const result = {
         ...mapContract(contractResult.rows[0]),
+        renewal:activityResult.rows.find(a=>a.type==='renewal-started')?.details,
         versions: versionsResult.rows.map(mapVersion),
         signedFiles: signedFilesResult.rows.map(mapSignedFile),
         activity: activityResult.rows.map(mapActivity),
@@ -769,6 +772,9 @@ export class PgContractStore {
       };
       if (options.documentType !== (row.document_type ?? 'nda')) throw conflict('Document type cannot be changed after a draft is created.', 'document_type_immutable');
       await validateAssociations(client,options);
+      if(options.supplierId!==row.supplier_id&&(await client.query("SELECT 1 FROM contract_activity WHERE contract_id=$1 AND type='renewal-started'",[id])).rowCount){
+        throw conflict('Use the original supplier for a renewal. Copy the draft for another supplier.','supplier_mismatch');
+      }
       if(options.projectId!==row.project_id||options.supplierId!==row.supplier_id)await requireActiveProject(client,options.projectId);
       const pin=await validateTemplatePin(client,Object.hasOwn(input,'pinnedTemplateId')?input.pinnedTemplateId:
         (options.templateFamilyId===row.template_family_id?row.pinned_template_id:null),options.documentType,options.templateFamilyId);
@@ -813,6 +819,36 @@ export class PgContractStore {
       );
       await addActivity(client, id, 'refreshed-from-record', { linkedNdaId: row.linked_nda_id });
       return { contract: mapContract({ ...row, ...result.rows[0] }) };
+    }));
+  }
+
+  async renewalDraft(ndaId:string,input:unknown):Promise<{contract:Contract}>{
+    if(!isObject(input))throw badRequest('Request body must be an object.');
+    const rid=requestId(input.requestId),version=expectedVersion(input.expectedVersion);
+    return withTransaction(this.pool,client=>idempotent(client,rid,'record.renewal-draft:'+ndaId,input,async()=>{
+      const parent=(await client.query('SELECT * FROM nda_record WHERE id=$1 AND deleted_at IS NULL',[ndaId])).rows[0];
+      if(!parent)throw notFound('Previous agreement unavailable.');
+      checkVersion(parent,version);
+      if(parent.fields.Status!=='Pending'||(await client.query('SELECT 1 FROM nda_record WHERE renewed_from_id=$1 AND deleted_at IS NULL',[ndaId])).rowCount){
+        throw conflict('Choose a pending agreement without an active renewal.','renewal_unavailable');
+      }
+      const draft=(await client.query(`SELECT c.* FROM contract c JOIN contract_activity a ON c.id=a.contract_id
+        WHERE a.type='renewal-started' AND json_extract(a.details,'$.parentId')=$1
+        AND c.status='draft' ORDER BY c.deleted_at IS NOT NULL,c.created_at DESC LIMIT 1`,[ndaId])).rows[0];
+      if(draft?.deleted_at)throw conflict('Restore the existing renewal draft from the Recycle Bin.','renewal_recycled');
+      if(draft)return {contract:mapContract(draft)};
+      const previous=(await client.query(`SELECT * FROM contract WHERE linked_nda_id=$1 AND document_type='nda'
+        AND status='signed' AND deleted_at IS NULL ORDER BY signed_at DESC,id DESC LIMIT 1`,[ndaId])).rows[0];
+      if(previous?.supplier_id&&previous.supplier_id!==parent.supplier_id)throw conflict('Review the supplier link on the previous agreement first.');
+      const values=contractValuesFromTracking(parent.fields,previous?normalizeContractValues(previous.values):undefined);
+      values.agreementDate=null;
+      const contract=await insertContract(client,values,null,{
+        documentType:'nda',supplierId:parent.supplier_id,projectId:previous?.project_id,
+        templateFamilyId:previous?.template_family_id,pinnedTemplateId:previous?.pinned_template_id,
+        customValues:normalizeCustomValues(previous?.custom_values??{}),
+      });
+      await addActivity(client,contract.id,'renewal-started',{parentId:ndaId,reference:parent.reference_code,previousDocument:previous?.reference_code??null});
+      return {contract};
     }));
   }
 
@@ -1170,7 +1206,12 @@ export class PgContractStore {
       const mapped = contractValuesToTracking(values);
       let recordId: string;
       let revision: string;
-      if (row.linked_nda_id) {
+      const renewal=(await client.query("SELECT details FROM contract_activity WHERE contract_id=$1 AND type='renewal-started'",[id])).rows[0]?.details;
+      if(renewal){
+        const result=await renewRecord(client,renewal.parentId,input.parentVersion,mapped,{supplierId:signedSupplierId});
+        recordId=result.recordId;
+        revision=result.workspace.revision;
+      } else if (row.linked_nda_id) {
         const record = await client.query('SELECT id,fields,deleted_at,supplier_id FROM nda_record WHERE id=$1', [row.linked_nda_id]);
         if (!record.rows[0]) throw conflict('The linked NDA is unavailable.', 'linked_nda_unavailable');
         if (record.rows[0].deleted_at) throw conflict('The linked NDA is in the Recycle Bin.', 'linked_nda_recycled');
@@ -1230,6 +1271,7 @@ export async function listDocumentSummaries(client:Pick<PoolClient,'query'>):Pro
     (c.document_type='nda' AND c.supplier_id IS NOT NULL AND c.project_id IS NOT NULL AND NOT EXISTS(
       SELECT 1 FROM contract eoi WHERE eoi.document_type='eoi' AND eoi.status='signed'
         AND eoi.deleted_at IS NULL AND eoi.supplier_id=c.supplier_id AND eoi.project_id=c.project_id)) signed_eoi_missing,
+    (SELECT json_extract(r.details,'$.reference') FROM contract_activity r WHERE r.contract_id=c.id AND r.type='renewal-started' LIMIT 1) renewal_reference,
     (SELECT a.details FROM contract_activity a WHERE a.contract_id=c.id AND a.type='signature-follow-up'
        ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1) details,
     cv.id latest_generation_id,cv.ordinal latest_generation_ordinal,cv.pdf_artifact_id,

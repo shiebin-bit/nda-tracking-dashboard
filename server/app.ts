@@ -13,6 +13,7 @@ import { readBackupStatus } from './backup-status.js';
 import { PgContractStore } from './contract-store.js';
 import { ZipFile } from 'yazl';
 import { parseSignedFileUpload } from './signed-file-upload.js';
+import {downloadSupplierPackage,supplierPackage} from './supplier-package.js';
 import { PgSupplierStore } from './supplier-store.js';
 import { PgTemplateStore } from './template-store.js';
 import { parseTemplateUpload } from './template-upload.js';
@@ -214,6 +215,8 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
           const supplierAssignments = /^\/api\/suppliers\/([^/]+)\/assignments$/.exec(url.pathname);
           const projectMember = /^\/api\/projects\/([^/]+)\/suppliers\/([^/]+)$/.exec(url.pathname);
           const project = /^\/api\/projects\/([^/]+)$/.exec(url.pathname);
+          const supplierZip=/^\/api\/suppliers\/([^/]+)\/package$/.exec(url.pathname);
+          const renewalDraft=/^\/api\/records\/([^/]+)\/renewal-draft$/.exec(url.pathname);
           const recordSupplier = /^\/api\/records\/([^/]+)\/supplier$/.exec(url.pathname);
           const templateDraft = /^\/api\/contract-template-drafts\/([^/]+)$/.exec(url.pathname);
           const templatePreview = /^\/api\/contract-template-drafts\/([^/]+)\/preview$/.exec(url.pathname);
@@ -244,6 +247,12 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
           const signedFileContent = /^\/api\/contract-signed-files\/([^/]+)\/content$/.exec(url.pathname);
           if (supplier && method === 'GET') result = { supplier: await suppliers.supplier(decodeURIComponent(supplier[1])) };
           else if (supplier && method === 'PATCH') result = { supplier: await suppliers.updateSupplier(decodeURIComponent(supplier[1]),await body(request,config.bodyLimitBytes)) };
+          else if(supplierZip&&method==='GET'){
+            const id=decodeURIComponent(supplierZip[1]),history=url.searchParams.get('history')==='1';
+            if(url.searchParams.get('download')==='1')return await downloadSupplierPackage(pool,response,id,history);
+            result=(await supplierPackage(pool,id,history)).summary;
+          }
+          else if(renewalDraft&&method==='POST')result=await contracts.renewalDraft(decodeURIComponent(renewalDraft[1]),await body(request,config.bodyLimitBytes));
           else if (supplierAssignments && method === 'POST') result = await suppliers.assignItems(decodeURIComponent(supplierAssignments[1]),await body(request,config.bodyLimitBytes));
           else if (projectMember && method === 'PATCH') result = {project: await suppliers.setMembership(decodeURIComponent(projectMember[1]),decodeURIComponent(projectMember[2]),await body(request,config.bodyLimitBytes))};
           else if (project && method === 'PATCH') result = { project: await suppliers.updateProject(decodeURIComponent(project[1]),await body(request,config.bodyLimitBytes)) };

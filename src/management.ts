@@ -1,6 +1,6 @@
-import {dateLabel,derive,type NdaRecord} from './core';
-import {checklist,stageText,type Target} from './workspace-index';
-import type {WorkspaceIndex,IndexedDocument} from './supplier-types';
+import {dateLabel,derive,type NdaRecord} from './core.js';
+import {checklist,stageText,type Target} from './workspace-index.js';
+import type {WorkspaceIndex,IndexedDocument} from './supplier-types.js';
 
 const day=86400000;
 export const daysBetween=(from:string,to:string)=>Math.round((Date.parse(to)-Date.parse(from))/day);

@@ -1,6 +1,6 @@
 # NDA Tracker — Windows Installation Guide
 
-This guide applies to the **v0.4.0 Windows x64 application**.
+This guide applies to the **v0.5.0 Windows x64 application**.
 
 ## Install and open
 
@@ -27,13 +27,17 @@ Open **Settings → Application → Startup & system tray**. **When I close the 
 
 Enable **Start with Windows** to start quietly in the tray after signing in. This preference is optional and is kept unchanged during an update. Double-click the tray icon to reopen the window, or right-click it for Open, Hide and Quit. **Quit NDA Tracker** always stops the application completely, regardless of the close-window preference.
 
+## Optional Windows notifications
+
+Open **Settings → Application → Windows notifications** and select **Test notification**. Allow notifications from NDA Tracker in Windows settings if needed. Select the daily time, save it and enable **Daily Windows notification**. The default is off. This summary uses Malaysia time, works in the tray and is independent of email reminders.
+
 ## Back up and update
 
 Open **Settings → Application → Application updates**. Choose **Check for updates**, then **Download update** when a newer version is available. After the download, save your work and choose **Install and restart**. Confirm the native dialog to continue. The app finishes background work and saves a verified complete safety backup before starting the installer. Downloads and installation never start automatically; normal Quit does not install a downloaded update.
 
-If you have **v0.3.0 or v0.2.0**, use the Application updates controls above. If you have **v0.2.0-beta.6**, open **Settings → Desktop workspace → Application updates** and check for updates. If you have **beta.5 or earlier**, install v0.4.0 directly into your current application folder. You can skip intermediate versions.
+If you have **v0.4.0, v0.3.0 or v0.2.0**, use the Application updates controls above. If you have **v0.2.0-beta.6**, open **Settings → Desktop workspace → Application updates** and check for updates. If you have **beta.5 or earlier**, install v0.5.0 directly into your current application folder. You can skip intermediate versions.
 
-Upgrading from a version older than v0.3.0 upgrades the local database and saves a verified copy of the previous database in `backups/migrations`. Keep that copy if you need to return to an earlier version. The upgraded database requires v0.3.0 or later. Upgrades from v0.3.0 keep the existing project roster and database schema. Existing supplier and project links on documents are included in the checklist automatically.
+Upgrading from a version older than v0.3.0 upgrades the local database and saves a verified copy of the previous database in `backups/migrations`. Keep that copy if you need to return to an earlier version. The upgraded database requires v0.3.0 or later. Upgrades from v0.3.0 or v0.4.0 keep the existing project roster and database schema. Existing supplier and project links on documents are included in the checklist automatically.
 
 Starting with v0.2.0, the app checks for stable releases. Checking and downloading require GitHub access. You can continue working locally if a check fails.
 

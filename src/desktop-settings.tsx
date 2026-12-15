@@ -7,6 +7,7 @@ const updateLabels:Record<DesktopUpdateStatus,string>={disabled:'Updates unavail
 
 export function DesktopSettings({section,onDirty,blockRestore}:{section:string;onDirty:(dirty:boolean)=>void;blockRestore:boolean}){
   const [status,setStatus]=useState<DesktopStatus|null>(null);const [key,setKey]=useState('');const [sender,setSender]=useState('');const [clear,setClear]=useState(false);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');
+  const [alertTime,setAlertTime]=useState('');
   const [update,setUpdate]=useState<DesktopUpdateState|null>(null);
   useEffect(()=>{if(!desktop)return;let active=true;const unsubscribe=desktop.onUpdateState(s=>{if(active)setUpdate(s);});void desktop.status().then(s=>{if(active){setStatus(s);setSender(s.senderEmail);setUpdate(s.update);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;unsubscribe();};},[]);
   const connectionDirty=!!status&&(!!key||clear||sender!==status.senderEmail);
@@ -33,6 +34,22 @@ export function DesktopSettings({section,onDirty,blockRestore}:{section:string;o
         <p className="caption">Checks run when the app starts. Download and installation start only when you choose. Save your work first; installation creates a complete safety backup and restarts the app. Your saved workspace, email connection and reminder preferences stay on this computer.</p>
         <p className="caption">{status.version.includes('-')?'This preview receives beta and stable releases':'This installation receives stable releases'} from the project’s public GitHub repository.</p>
       </section>
+      <div className="task-alert-settings">
+        <h3>Windows notifications</h3>
+        <p className="caption">One daily summary of Action Center tasks, including overdue agreements and signature follow-ups. Only counts are shown. Click the notification to review tasks.</p>
+        <label className="field">Daily check time · Malaysia
+          <input type="time" disabled={busy||!status.alerts.supported} value={alertTime||status.alerts.time}
+            onChange={e=>setAlertTime(e.target.value)}/>
+        </label>
+        {alertTime&&alertTime!==status.alerts.time&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+          setStatus(await bridge.setTaskAlerts({enabled:status.alerts.enabled,time:alertTime}));setAlertTime('');setMessage('Notification time saved.');
+        })}>Save check time</button>}
+        <label className="automatic-reminders-toggle"><input type="checkbox" disabled={busy||!status.alerts.supported} checked={status.alerts.enabled}
+          onChange={e=>{const enabled=e.target.checked;void run(async()=>{setStatus(await bridge.setTaskAlerts({enabled,time:alertTime||status.alerts.time}));setAlertTime('');setMessage(enabled?'Windows notifications enabled.':'Windows notifications paused.');});}}/>
+          <span><strong>Daily Windows notification</strong><small>Requires NDA Tracker to be open or in the tray. No email is sent. Windows notification settings and Do not disturb may affect display.</small></span>
+        </label>
+        {status.alerts.supported?<button className="button secondary" disabled={busy} onClick={()=>void run(async()=>{await bridge.testAlert();setMessage('Test requested. Check Windows Notification Center.');})}>Test notification</button>:<p>Notifications are unavailable on this computer.</p>}
+      </div>
       <h3>Startup &amp; system tray</h3>
       <label className="automatic-reminders-toggle"><input type="checkbox" disabled={busy} checked={status.openAtLogin} onChange={e=>{const enabled=e.target.checked;void run(async()=>{setStatus(await bridge.setOpenAtLogin(enabled));setMessage(enabled?'NDA Tracker will start in the tray when you sign in to Windows.':'Windows startup is disabled. Open NDA Tracker to run reminders.');});}}/><span><strong>Start with Windows</strong><small>Start quietly in the system tray after you sign in to Windows.</small></span></label>
       <label className="field">When I close the window<select disabled={busy} value={status.closeAction??'tray'} onChange={e=>{const action=e.target.value as DesktopCloseAction;void run(async()=>{setStatus(await bridge.setCloseAction(action));setMessage(action==='tray'?'Closing the window will hide NDA Tracker in the tray.':'Closing the window will quit NDA Tracker and stop reminders.');});}}><option value="tray">Hide to system tray</option><option value="quit">Quit completely</option></select></label>

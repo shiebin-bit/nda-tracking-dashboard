@@ -1,5 +1,12 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('ndaDesktop',Object.freeze({
+  setTaskAlerts:input=>ipcRenderer.invoke('desktop:task-alerts',input),
+  testAlert:()=>ipcRenderer.invoke('desktop:test-alert'),
+  onOpenActions:listener=>{
+    const open=()=>listener();
+    ipcRenderer.on('desktop:open-actions',open);
+    return ()=>ipcRenderer.removeListener('desktop:open-actions',open);
+  },
   reportPdf:()=>ipcRenderer.invoke('desktop:report-pdf'),
   status:()=>ipcRenderer.invoke('desktop:status'),
   saveMail:input=>ipcRenderer.invoke('desktop:mail',input),
