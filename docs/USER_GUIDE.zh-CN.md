@@ -2,6 +2,15 @@
 
 [English README](../README.md) · [运维与排错](OPERATIONS.md) · [开发说明](DEVELOPMENT.md)
 
+## v0.6.0 从普通 Word 建立模板
+
+1. 打开 **Templates → New template → Import document**，选择 NDA 或 EOI，上传普通 DOCX。建议选择原文中的 Supplier 和 Project。合同无需事先加高亮或占位符。
+2. 若有两份同版合同，选择 **Compare documents**。系统使用第一份制作模板，第二份只在本机内存中对比。**Duplicate template** 可以复制指定发布版本，建立独立模板。
+3. 在 **Review fields** 核对每处建议。绿色表示已选，黄色待核对。展开重复项可排除某次出现。漏识别时可选中原文，点击 **Set selection as field**。确认字段标签后，勾选 **Remember** 可以记住对应关系。
+4. 点击 **Save draft & preview**，更换示例供应商和项目检查效果，确认条款、日期、姓名、分页和旧客户资料。回到编辑器再点击 **Publish version**。原始 Word 会随工作草稿保存在本机。残留检查只能查找已识别的文字，图片、隐藏内容和未识别资料仍需人工检查。
+5. 收到新版 Word 时可选 **Update from file**，参考旧版本匹配字段。确认替换会覆盖工作草稿中的未发布修改。已发布版本和已生成文件保留。
+6. PDF 请使用空白表单。可填写的文字框会建议绑定位置，普通 PDF 仍需手动定位。扫描件没有 OCR。匹配开关、固定公司资料和标签字典可在 **Settings → Template intelligence** 管理。分析不调用外部 AI。
+
 ## v0.5.0 文件打包、协议续约与 Windows 通知
 
 - **Suppliers → 指定供应商 → Documents → Document package** 可下载 ZIP。按项目、NDA／EOI、文件编号归类，含生成过的 Word、PDF、当前签署件及清单。未确认的上传件单独存放。旧签署件默认排除，勾选 **Include replaced signed copies** 后才会加入。回收站内的文件和跟进备注不导出。对外分享前请检查草稿和机密资料。

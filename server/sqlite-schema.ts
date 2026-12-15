@@ -1,7 +1,8 @@
 /** Stable identifiers used by restore/import validation. */
 export const SQLITE_APPLICATION_ID=1313096788;
 export const SQLITE_LEGACY_USER_VERSION=1;
-export const SQLITE_USER_VERSION=4;
+export const SQLITE_USER_VERSION=5;
+export const SQLITE_MIGRATION_V5='sqlite-v5';
 export const SQLITE_MIGRATION_V4='sqlite-v4';
 export const SQLITE_MIGRATION_V1='sqlite-v1';
 export const SQLITE_MIGRATION_V3='sqlite-v3';
@@ -83,4 +84,13 @@ INSERT INTO schema_migration(name) VALUES('sqlite-v4');
 
 /** Final schema used only to calculate/verify the current exact schema signature. */
 export const SQLITE_SCHEMA_V3=`${SQLITE_SCHEMA_V2}\n${SQLITE_MIGRATION_SQL_V3}`;
-export const SQLITE_SCHEMA=SQLITE_SCHEMA_V3+'\n'+SQLITE_MIGRATION_SQL_V4;
+export const SQLITE_SCHEMA_V4=SQLITE_SCHEMA_V3+'\n'+SQLITE_MIGRATION_SQL_V4;
+export const SQLITE_MIGRATION_SQL_V5=String.raw`
+CREATE TABLE template_intelligence(
+  id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0),
+  settings TEXT NOT NULL CHECK(json_valid(settings) AND json_type(settings)='object')
+);
+INSERT INTO template_intelligence(id,settings) VALUES(1,'{"detect":true,"database":true,"repeats":true,"inherit":true,"memory":true,"residual":true,"protected":[],"dictionary":[]}');
+INSERT INTO schema_migration(name) VALUES('sqlite-v5');
+`;
+export const SQLITE_SCHEMA=SQLITE_SCHEMA_V4+'\n'+SQLITE_MIGRATION_SQL_V5;

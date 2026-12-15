@@ -7,6 +7,7 @@ import {assertBackupDestination,type Pool} from './db.js';
 import type {BackupStatus} from '../src/backup-types.js';
 import {backupPlan} from './backup-worker.js';
 import {readBackupStatus} from './backup-status.js';
+import {parseIntelligence} from '../src/intelligence-settings.js';
 import {parseDocumentNamingSettings} from '../src/document-settings.js';
 import {
   SQLITE_APPLICATION_ID,
@@ -16,7 +17,7 @@ import {
   SQLITE_MIGRATION_V3,
   SQLITE_SCHEMA_V2,
   SQLITE_SCHEMA_V3,
-  SQLITE_MIGRATION_V4,
+  SQLITE_MIGRATION_V4, SQLITE_MIGRATION_V5, SQLITE_SCHEMA_V4,
   SQLITE_SCHEMA,
   SQLITE_SCHEMA_V1,
   SQLITE_USER_VERSION,
@@ -26,7 +27,7 @@ const LEGACY_TABLES=['workspace','nda_record','history_event','restore_archive',
 const TABLES=[...LEGACY_TABLES,'document_settings'];
 const schemaSignatures=new Map<number,string>();
 function signature(db:DatabaseSync):string{return JSON.stringify(db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY name").all().map(row=>({...row,sql:String(row.sql).replace(/\s+/g,' ').trim()})));}
-function expectedSchema(version:number):string{let value=schemaSignatures.get(version);if(!value){const db=new DatabaseSync(':memory:');try{db.function('now',()=>new Date().toISOString());db.exec(version===SQLITE_LEGACY_USER_VERSION?SQLITE_SCHEMA_V1:version===2?SQLITE_SCHEMA_V2:version===3?SQLITE_SCHEMA_V3:SQLITE_SCHEMA);value=signature(db);schemaSignatures.set(version,value);}finally{db.close();}}return value;}
+function expectedSchema(version:number):string{let value=schemaSignatures.get(version);if(!value){const db=new DatabaseSync(':memory:');try{db.function('now',()=>new Date().toISOString());db.exec(version===SQLITE_LEGACY_USER_VERSION?SQLITE_SCHEMA_V1:version===2?SQLITE_SCHEMA_V2:version===3?SQLITE_SCHEMA_V3:version===4?SQLITE_SCHEMA_V4:SQLITE_SCHEMA);value=signature(db);schemaSignatures.set(version,value);}finally{db.close();}}return value;}
 export interface VerifySqliteBackupOptions{allowLegacyV1?:boolean}
 export async function verifySqliteBackup(path:string,options:VerifySqliteBackupOptions={}):Promise<void>{
   const details=await stat(path);
@@ -36,7 +37,7 @@ export async function verifySqliteBackup(path:string,options:VerifySqliteBackupO
     db.exec('PRAGMA trusted_schema=OFF');
     const applicationId=Object.values(db.prepare('PRAGMA application_id').get()!)[0];
     const version=Number(Object.values(db.prepare('PRAGMA user_version').get()!)[0]);
-    const supported=version===SQLITE_USER_VERSION||(options.allowLegacyV1&&(version===SQLITE_LEGACY_USER_VERSION||version===2||version===3));
+    const supported=version===SQLITE_USER_VERSION||(options.allowLegacyV1&&(version===SQLITE_LEGACY_USER_VERSION||version===2||version===3||version===4));
     if(applicationId!==SQLITE_APPLICATION_ID||!supported)throw new Error('This file is not a supported NDA Tracker database version.');
     const check=db.prepare('PRAGMA integrity_check').all();
     if(check.length!==1||Object.values(check[0])[0]!=='ok')throw new Error('The database backup failed its integrity check.');
@@ -44,9 +45,10 @@ export async function verifySqliteBackup(path:string,options:VerifySqliteBackupO
     if((version>=2?TABLES:LEGACY_TABLES).some(t=>!tables.has(t)))throw new Error('The file does not contain a complete NDA Tracker workspace.');
     if(signature(db)!==expectedSchema(version))throw new Error('This backup has an unsupported or modified database schema.');
     const markers=db.prepare('SELECT name FROM schema_migration ORDER BY name').all().map(row=>row.name);
-    const expected=[SQLITE_MIGRATION_V1,SQLITE_MIGRATION_V2,SQLITE_MIGRATION_V3,SQLITE_MIGRATION_V4].slice(0,version);
+    const expected=[SQLITE_MIGRATION_V1,SQLITE_MIGRATION_V2,SQLITE_MIGRATION_V3,SQLITE_MIGRATION_V4,SQLITE_MIGRATION_V5].slice(0,version);
     if(markers.length!==version||markers.some((name,i)=>name!==expected[i]))throw new Error('This backup version is not supported.');
     if(db.prepare('PRAGMA foreign_key_check').all().length)throw new Error('The database backup has broken document references.');
+    if(version>=5)parseIntelligence(JSON.parse(String(db.prepare('SELECT settings FROM template_intelligence WHERE id=1').get()?.settings)));
     if(version>=2){
       const settings=db.prepare('SELECT revision,filename_fields FROM document_settings WHERE id=1').get();
       if(!settings||!Number.isSafeInteger(Number(settings.revision))||Number(settings.revision)<0)throw new Error('The database backup has invalid document settings.');

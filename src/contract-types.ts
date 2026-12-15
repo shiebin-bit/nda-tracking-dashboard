@@ -91,6 +91,8 @@ export interface TemplateEditorSnapshot {
   wordStructure?: { rows: WordTableRow[] };
   wordOperations?: WordStructureOperation[];
   placements?: PdfFieldPlacement[];
+  formInputs?: PdfFieldPlacement[];
+  originalChecks?: {id:string;start:number;end:number}[];
   pages?: { page: number; width: number; height: number; rotation: number }[];
   warnings?: string[];
 }

@@ -37,8 +37,9 @@ export const contractsApi={
   templateVersionSource:(id:string)=>`/api/contract-templates/${encodeURIComponent(id)}/source?download=1`,
   createTemplateVersionDraft:(familyId:string,input:{requestId:string;templateId:string;expectedVersion:number|null;confirmReplace?:boolean})=>contractRequest<{draft:TemplateDraft}>(`/contract-templates/families/${encodeURIComponent(familyId)}/draft`,input),
   templateDrafts:()=>contractRequest<{drafts:TemplateDraft[]}>('/contract-template-drafts'),
-  importTemplate:async(file:File,input:{requestId:string;name:string;documentType:DocumentType;familyId?:string;expectedVersion?:number})=>{
+  importTemplate:async(file:File,input:{requestId:string;name:string;documentType:DocumentType;familyId?:string;expectedVersion?:number;review?:unknown})=>{
     const form=new FormData();form.append('file',file);form.append('requestId',input.requestId);form.append('key',`template-${input.requestId}`);form.append('name',input.name);form.append('documentType',input.documentType);
+    if(input.review)form.append('review',JSON.stringify(input.review));
     if(input.familyId)form.append('familyId',input.familyId);if(input.expectedVersion!==undefined)form.append('expectedVersion',String(input.expectedVersion));
     const response=await fetch('/api/contract-templates/import',{method:'POST',credentials:'same-origin',body:form});const data=await response.json().catch(()=>null);
     if(!response.ok)throw new ContractApiError(data?.error?.message||`Import failed (${response.status}).`,response.status,data?.error?.code,data?.error?.details);return data as {draft:TemplateDraft;family:TemplateFamily};

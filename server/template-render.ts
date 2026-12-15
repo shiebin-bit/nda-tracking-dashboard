@@ -31,7 +31,7 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
-function xmlUnescape(value: string): string {
+export function xmlUnescape(value: string): string {
   return value.replace(/&#x([0-9a-f]+);/gi, (_match, digits) => String.fromCodePoint(Number.parseInt(digits,16)))
     .replace(/&#([0-9]+);/g, (_match, digits) => String.fromCodePoint(Number.parseInt(digits,10)))
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
@@ -39,7 +39,7 @@ function xmlUnescape(value: string): string {
 }
 
 function textOfXml(xml: string): string {
-  return [...xml.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)].map((match) => xmlUnescape(match[1])).join('');
+  return [...xml.matchAll(/<w:t\b[^>]*(?<!\/)>([\s\S]*?)<\/w:t>/g)].map((match) => xmlUnescape(match[1])).join('');
 }
 
 interface TextReplacement { start: number; end: number; text: string[] }
@@ -80,7 +80,7 @@ function textReplacements(original: string[], replacement: string[]): TextReplac
 }
 
 function replaceRegionText(xml: string, text: string): string {
-  const matches = [...xml.matchAll(/(<w:t\b[^>]*>)([\s\S]*?)(<\/w:t>)/g)];
+  const matches = [...xml.matchAll(/(<w:t\b[^>]*(?<!\/)>)([\s\S]*?)(<\/w:t>)/g)];
   if (!matches.length) {
     const closeRun = xml.indexOf('</w:r>');
     if (closeRun >= 0) return `${xml.slice(0, closeRun)}<w:t xml:space="preserve">${xmlEscape(text)}</w:t>${xml.slice(closeRun)}`;
@@ -147,11 +147,11 @@ const PROTECTED_WORD_STRUCTURE=/<w:(?:instrText|fldChar|fldSimple|del|ins|moveFr
 function simpleWordRun(match: RegExpMatchArray): SimpleWordRun | null {
   const xml=match[0];const open=/^<w:r(?=\s|>)[^>]*>/.exec(xml)?.[0];
   const properties=/<w:rPr(?=\s|\/?>)[^>]*(?:\/>|>[\s\S]*?<\/w:rPr>)/.exec(xml)?.[0];
-  const textNodes=[...xml.matchAll(/<w:t\b[^>]*>[\s\S]*?<\/w:t>/g)];
+  const textNodes=[...xml.matchAll(/<w:t\b[^>]*(?<!\/)>[\s\S]*?<\/w:t>/g)];
   const remainder=xml.replace(/^<w:r(?=\s|>)[^>]*>/,'').replace(/<\/w:r>$/,'')
-    .replace(properties??'','').replace(/<w:t\b[^>]*>[\s\S]*?<\/w:t>/g,'').trim();
+    .replace(properties??'','').replace(/<w:t\b[^>]*(?<!\/)>[\s\S]*?<\/w:t>/g,'').trim();
   if(!open||!textNodes.length||remainder) return null;
-  return {xml,index:match.index!,open,properties,textOpen:/^<w:t\b[^>]*>/.exec(textNodes[0][0])?.[0]??'<w:t>',text:textOfXml(xml)};
+  return {xml,index:match.index!,open,properties,textOpen:/^<w:t\b[^>]*(?<!\/)>/.exec(textNodes[0][0])?.[0]??'<w:t>',text:textOfXml(xml)};
 }
 
 function renderSimpleWordRun(run:SimpleWordRun,text:string,weight?:'normal'|'bold'):string{

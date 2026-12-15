@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {Pool,withTransaction} from './db.js';
 import {verifySqliteBackup} from './sqlite-backup.js';
-import {SQLITE_APPLICATION_ID,SQLITE_MIGRATION_SQL_V2,SQLITE_MIGRATION_SQL_V3,SQLITE_SCHEMA_V1} from './sqlite-schema.js';
+import {SQLITE_APPLICATION_ID,SQLITE_MIGRATION_SQL_V2,SQLITE_MIGRATION_SQL_V3,SQLITE_MIGRATION_SQL_V4,SQLITE_SCHEMA_V1} from './sqlite-schema.js';
 
 const directories:string[]=[];
 afterEach(async()=>{for(const directory of directories.splice(0))await rm(directory,{recursive:true,force:true});});
@@ -57,6 +57,24 @@ describe('SQLite workspace lifecycle',()=>{
     await verifySqliteBackup(join(directory,file),{allowLegacyV1:true});
     await verifySqliteBackup(path);
   });
+  it('migrates v4 once and verifies a saved field dictionary in complete backups',async()=>{
+    const path=await legacyFile();
+    const db=new DatabaseSync(path);db.function('now',()=>new Date().toISOString());
+    db.exec(SQLITE_MIGRATION_SQL_V2+SQLITE_MIGRATION_SQL_V3+SQLITE_MIGRATION_SQL_V4+' PRAGMA user_version=4;');
+    db.close();await verifySqliteBackup(path,{allowLegacyV1:true});
+    const pool=new Pool(path);
+    const settings=(await pool.query('SELECT settings FROM template_intelligence')).rows[0].settings;
+    settings.dictionary=[{label:'Buyer',source:'recipient_name'}];
+    await pool.query('UPDATE template_intelligence SET settings=$1',[settings]);
+    await pool.end();
+    await verifySqliteBackup(path);
+    const again=new Pool(path);
+    expect((await again.query('SELECT settings FROM template_intelligence')).rows[0].settings).toEqual(settings);
+    await again.end();
+    const directory=join(dirname(path),'backups','migrations');
+    expect(await readdir(directory)).toHaveLength(1);
+    await verifySqliteBackup(join(directory,(await readdir(directory))[0]),{allowLegacyV1:true});
+  });
   it('upgrades v2 once, preserves naming settings and verifies the pre-upgrade backup',async()=>{
     const path=await legacyFile();
     const db=new DatabaseSync(path);
@@ -80,7 +98,7 @@ describe('SQLite workspace lifecycle',()=>{
     const path=await legacyFile();const pool=new Pool(path);await pool.end();
     const db=new DatabaseSync(path,{readOnly:true});
     try{
-      expect(Object.values(db.prepare('PRAGMA user_version').get()!)[0]).toBe(4);
+      expect(Object.values(db.prepare('PRAGMA user_version').get()!)[0]).toBe(5);
       expect(db.prepare('SELECT filename_fields FROM document_settings WHERE id=1').get()!.filename_fields)
         .toBe('["type","supplier","project","date"]');
       expect(db.prepare("SELECT 1 FROM schema_migration WHERE name='sqlite-v2'").get()).toBeTruthy();
@@ -110,7 +128,7 @@ describe('SQLite workspace lifecycle',()=>{
     const path=await file();const pool=new Pool(path);await pool.end();
     let db=new DatabaseSync(path);db.prepare("UPDATE document_settings SET filename_fields='[\"type\",\"type\"]' WHERE id=1").run();db.close();
     expect(()=>new Pool(path)).toThrow(/invalid document settings/);
-    db=new DatabaseSync(path,{readOnly:true});try{expect(Object.values(db.prepare('PRAGMA user_version').get()!)[0]).toBe(4);}
+    db=new DatabaseSync(path,{readOnly:true});try{expect(Object.values(db.prepare('PRAGMA user_version').get()!)[0]).toBe(5);}
     finally{db.close();}
   });
   it('can migrate a verified disposable restore stage without creating a nested safety backup',async()=>{

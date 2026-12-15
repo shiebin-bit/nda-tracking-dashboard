@@ -15,6 +15,9 @@ import { ZipFile } from 'yazl';
 import { parseSignedFileUpload } from './signed-file-upload.js';
 import {downloadSupplierPackage,supplierPackage} from './supplier-package.js';
 import { PgSupplierStore } from './supplier-store.js';
+import {analyzeSource} from './template-analysis.js';
+import {parseIntelligence} from '../src/intelligence-settings.js';
+import {conflict} from './errors.js';
 import { PgTemplateStore } from './template-store.js';
 import { parseTemplateUpload } from './template-upload.js';
 import type { DocumentType } from '../src/contract-types.js';
@@ -155,7 +158,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
       }
       if (url.pathname.startsWith('/api/')) {
         const signedFileUpload = /^\/api\/contracts\/([^/]+)\/signed-files$/.exec(url.pathname);
-        const templateUpload = url.pathname === '/api/contract-templates/import' && method === 'POST';
+        const templateUpload = ['/api/contract-templates/import','/api/contract-templates/analyze'].includes(url.pathname) && method === 'POST';
         if ((method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE')
           && !(signedFileUpload && method === 'POST') && !templateUpload) requireJson(request);
         let result: unknown;
@@ -193,12 +196,30 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
         else if (url.pathname === '/api/contract-templates' && method === 'GET') result = {templates:await contracts.listTemplates()};
         else if (url.pathname === '/api/contract-templates/families' && method === 'GET') result = {families:await templates.listFamilies()};
         else if (url.pathname === '/api/contract-template-drafts' && method === 'GET') result = {drafts:await templates.listDrafts()};
+        else if(url.pathname==='/api/template-intelligence' && method==='GET'){
+          result=(await pool.query('SELECT settings,revision FROM template_intelligence WHERE id=1')).rows[0];
+        }
+        else if(url.pathname==='/api/template-intelligence' && method==='PUT'){
+          const raw=await body(request,config.bodyLimitBytes) as any;
+          if(!Number.isSafeInteger(raw?.revision))throw badRequest('Missing settings revision.');
+          let settings;
+          try{settings=parseIntelligence(raw.settings);}catch{throw badRequest('Invalid template settings or duplicate labels.');}
+          result=(await pool.query('UPDATE template_intelligence SET settings=$1,revision=revision+1 WHERE id=1 AND revision=$2 RETURNING settings,revision',[settings,raw.revision])).rows[0];
+          if(!result)throw conflict('Template settings have changed. Reload them before saving.');
+        }
+        else if(templateUpload && url.pathname.endsWith('/analyze')){
+          const upload=await parseTemplateUpload(request);
+          if(!['nda','eoi'].includes(upload.fields.documentType))throw badRequest('Choose NDA or EOI.');
+          const {snapshot,checksum}=await analyzeSource(upload.content,upload.originalFileName,upload.fields.documentType as DocumentType);
+          result={snapshot,checksum};
+        }
         else if (templateUpload) {
           const upload = await parseTemplateUpload(request);
           result = await templates.importTemplate({
             content:upload.content,fileName:upload.originalFileName,contentType:upload.contentType,
             requestId:upload.fields.requestId,key:upload.fields.key,name:upload.fields.name,
             documentType:upload.fields.documentType as DocumentType,
+            review:upload.fields.review,familyId:upload.fields.familyId,expectedVersion:Number(upload.fields.expectedVersion),
           });
           status=201;
         }
@@ -219,6 +240,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
           const renewalDraft=/^\/api\/records\/([^/]+)\/renewal-draft$/.exec(url.pathname);
           const recordSupplier = /^\/api\/records\/([^/]+)\/supplier$/.exec(url.pathname);
           const templateDraft = /^\/api\/contract-template-drafts\/([^/]+)$/.exec(url.pathname);
+          const templateChecks = /^\/api\/contract-template-drafts\/([^/]+)\/original-data$/.exec(url.pathname);
           const templatePreview = /^\/api\/contract-template-drafts\/([^/]+)\/preview$/.exec(url.pathname);
           const templatePublish = /^\/api\/contract-template-drafts\/([^/]+)\/publish$/.exec(url.pathname);
           const templateSource = /^\/api\/contract-template-drafts\/([^/]+)\/source$/.exec(url.pathname);
@@ -271,6 +293,7 @@ export function createHandler(pool: Pool, config: ServerConfig, email = new Emai
             response.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'self'");
             return binary(response,200,source.content,source.contentType,source.fileName,url.searchParams.get('download')==='1'?'attachment':'inline');
           }
+          else if (templateChecks && method === 'GET') result=await templates.originalData(decodeURIComponent(templateChecks[1]));
           else if (templateDraft && method === 'PATCH') result = await templates.updateDraft(decodeURIComponent(templateDraft[1]),await body(request,config.bodyLimitBytes));
           else if (templatePublish && method === 'POST') {
             result=await templates.publishDraft(decodeURIComponent(templatePublish[1]),await body(request,config.bodyLimitBytes)); status=201;

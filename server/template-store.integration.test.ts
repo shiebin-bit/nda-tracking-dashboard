@@ -197,4 +197,23 @@ describe('template version and draft reset store',()=>{
     const saved=await store.updateDraft(imported.draft.id,{expectedVersion:1,name:'Legacy region IDs',editorSnapshot:hydrated.editorSnapshot});
     expect(saved.draft.editorSnapshot.regions?.map(region=>region.text)).toEqual(['A','Saved B edit','Saved C edit']);
   });
+  it('keeps client residue warnings through edits and requires a fresh, confirmed replacement',async()=>{
+    const zip=new PizZip(docx('Prepared for Acme Trading'));
+    zip.file('word/header1.xml','<w:hdr><w:p><w:r><w:t>Acme </w:t></w:r><w:r><w:t>Trading</w:t></w:r></w:p></w:hdr>');
+    const content=zip.generate({type:'nodebuffer'});
+    const review={checksum:sourceChecksum(content),checks:[{id:'r-1',start:13,end:25}],fields,edits:{'r-1':'Prepared for {supplier}'}};
+    const input={requestId:randomUUID(),key:'review-test',fileName:'test.docx',name:'Acme test',contentType:'application/octet-stream',documentType:'nda' as const,content,review:JSON.stringify(review)};
+    const {draft,family}=await store.importTemplate(input);
+    expect((await store.originalData(draft.id)).remaining).toEqual(['Acme Trading · word/header1.xml']);
+    await store.updateDraft(draft.id,{expectedVersion:1,editorSnapshot:draft.editorSnapshot});
+    expect((await store.originalData(draft.id)).remaining).toHaveLength(1);
+    const replacement={...input,requestId:randomUUID(),familyId:family.id,expectedVersion:2};
+    await expect(store.importTemplate(replacement)).rejects.toMatchObject({code:'template_draft_replace_confirmation_required'});
+    replacement.review=JSON.stringify({...review,confirmReplace:true});
+    const saved=await store.importTemplate(replacement);
+    expect(saved.draft.version).toBe(3);
+    expect((await store.importTemplate(replacement)).draft.id).toBe(draft.id);
+    await expect(store.importTemplate({...replacement,requestId:randomUUID()})).rejects.toMatchObject({code:'version_conflict'});
+    await expect(store.importTemplate({...replacement,requestId:randomUUID(),expectedVersion:3,content:docx('Other')})).rejects.toThrow('file has changed');
+  });
 });

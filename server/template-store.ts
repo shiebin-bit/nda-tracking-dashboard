@@ -15,6 +15,7 @@ import { normalizeContractValues, normalizeCustomValues } from '../src/contract-
 import { withTransaction } from './db.js';
 import { badRequest, conflict, notFound } from './errors.js';
 import { convertContractToPdf, renderContractDocx } from './document-worker.js';
+import {analyzeSource,checkOriginalText} from './template-analysis.js';
 import { recognizeImportFields } from './template-import-fields.js';
 import {
   MAX_TEMPLATE_BYTES,
@@ -58,7 +59,7 @@ function hydratedDraftSnapshot(row:Record<string,any>):TemplateEditorSnapshot{
   const saved=row.editor_snapshot as TemplateEditorSnapshot;
   if(row.template_format!=='docx'||!Buffer.isBuffer(row.source_content))return saved;
   const inspected=inspectDocxTemplate(row.source_content);const savedRegions=new Map((saved?.regions??[]).map(region=>[region.id,region]));
-  return {...inspected,fields:saved?.fields??inspected.fields,regions:(inspected.regions??[]).map(region=>({...region,text:savedRegions.get(region.id)?.text??region.text})),wordOperations:Array.isArray(saved?.wordOperations)?saved.wordOperations:[],warnings:saved?.warnings??inspected.warnings};
+  return {...inspected,originalChecks:saved?.originalChecks,fields:saved?.fields??inspected.fields,regions:(inspected.regions??[]).map(region=>({...region,text:savedRegions.get(region.id)?.text??region.text})),wordOperations:Array.isArray(saved?.wordOperations)?saved.wordOperations:[],warnings:saved?.warnings??inspected.warnings};
 }
 
 function mapDraft(row: Record<string, any>): TemplateDraft {
@@ -102,7 +103,7 @@ function normalizeSnapshot(value: unknown, current: TemplateEditorSnapshot,sourc
   });
   if (regions.length !== allowed.size) throw badRequest('Every Word region must be retained.', 'invalid_template_fields');
   const operations=normalizeWordOperations(input.wordOperations,inspected);
-  return { format: 'docx', fields, regions, wordStructure:inspected.wordStructure,wordOperations:operations,warnings:current.warnings??inspected.warnings??[] };
+  return { format: 'docx', fields, regions, originalChecks:current.originalChecks, wordStructure:inspected.wordStructure,wordOperations:operations,warnings:current.warnings??inspected.warnings??[] };
 }
 
 function normalizeWordOperations(value:unknown,inspected:TemplateEditorSnapshot):WordStructureOperation[]{
@@ -148,6 +149,7 @@ function normalizeWordOperations(value:unknown,inspected:TemplateEditorSnapshot)
 }
 
 export interface TemplateImportInput {
+  familyId?:string; expectedVersion?:number; review?:string;
   requestId?: string;
   key: string;
   name: string;
@@ -188,8 +190,32 @@ export class PgTemplateStore {
     if (format === 'pdf' && raw.contentType && ![TEMPLATE_CONTENT_TYPES.pdf,'application/octet-stream'].includes(raw.contentType)) throw badRequest('The uploaded PDF content type is invalid.', 'invalid_template');
     let snapshot = format === 'docx' ? inspectDocxTemplate(raw.content) : await inspectPdfTemplate(raw.content);
     snapshot = recognizeImportFields(snapshot, type);
-    const digest = sourceChecksum(raw.content); const rid = raw.requestId ? requestId(raw.requestId) : null;
-    const payloadHash = sourceChecksum(Buffer.concat([raw.content, Buffer.from(JSON.stringify({key,name,type,format,fileName}))]));
+    const uploaded=raw.content;
+    let content=uploaded;
+    let review:JsonObject|undefined;
+    if(raw.review){
+      try{review=object(JSON.parse(raw.review));}catch{throw badRequest('Invalid import review.');}
+      if(review.checksum!==sourceChecksum(uploaded))throw conflict('The file has changed. Analyze it again.');
+      if(format==='pdf'){
+        const prepared=await analyzeSource(uploaded,fileName,type,true);
+        content=prepared.source;snapshot=prepared.snapshot;
+      }
+      if(format==='docx'&&review.checks!==undefined){
+        if(!Array.isArray(review.checks)||review.checks.length>500)throw badRequest('Invalid original text checks.');
+        const index=new Map(snapshot.regions?.map(r=>[r.id,r.text]));
+        snapshot.originalChecks=review.checks.map(raw=>{
+          const {id,start,end}=object(raw);
+          if(typeof id!=='string'||!index.has(id)||typeof start!=='number'||typeof end!=='number'||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>index.get(id)!.length||end-start>1000)throw badRequest('Invalid original text position.');
+          return {id,start,end};
+        });
+      }
+      const edits=object(review.edits??{});
+      const regions=snapshot.regions?.map(r=>({...r,text:Object.hasOwn(edits,r.id)?edits[r.id]:r.text}));
+      snapshot=normalizeSnapshot({fields:review.fields,regions,placements:review.placements},snapshot,content);
+    }
+    if(raw.familyId&&(!review||review.confirmReplace!==true||!raw.requestId))throw conflict('Confirm the draft replacement first.','template_draft_replace_confirmation_required');
+    const digest = sourceChecksum(content); const rid = raw.requestId ? requestId(raw.requestId) : null;
+    const payloadHash = sourceChecksum(Buffer.concat([raw.content, Buffer.from(JSON.stringify({key,name,type,format,fileName,...(raw.review?{review:raw.review,family:raw.familyId,revision:raw.expectedVersion}: {})}))]));
     try { return await withTransaction(this.pool, async (client) => {
       if (rid) {
         // BEGIN IMMEDIATE serializes request-id claims for this local database.
@@ -205,13 +231,23 @@ export class PgTemplateStore {
           return { family: mapFamily({ id: row.family_id, family_key: row.family_key, name: row.family_name, document_type: row.document_type, template_format: row.template_format, active: row.active, published_template_id: row.published_template_id, created_at: row.family_created_at, updated_at: row.family_updated_at }), draft: mapDraft(row) };
         }
       }
+      if(raw.familyId){
+        const family=(await client.query('SELECT * FROM template_family WHERE id=$1',[raw.familyId])).rows[0];
+        if(!family||family.document_type!==type||family.template_format!==format)throw badRequest('Select a matching document type and format.');
+        const updated=(await client.query(`UPDATE template_draft SET version=version+1,name=$2,file_name=$3,source_content=$4,
+          source_checksum=$5,editor_snapshot=$6,preview_version=NULL,preview_checksum=NULL,updated_at=now()
+          WHERE family_id=$1 AND version=$7 RETURNING *`,[raw.familyId,name,fileName,content,digest,JSON.stringify(snapshot),versionNumber(raw.expectedVersion)])).rows[0];
+        if(!updated)throw conflict('This draft changed. Reload it and review the new file again.','version_conflict');
+        await client.query(`INSERT INTO contract_request(request_id,action,payload_hash,response_status,response_body,created_at) VALUES($1,'template.import',$2,201,$3,now())`,[rid,payloadHash,JSON.stringify({familyId:family.id,draftId:updated.id})]);
+        return {family:mapFamily(family),draft:mapDraft({...updated,document_type:type,template_format:format})};
+      }
       if ((await client.query('SELECT 1 FROM template_family WHERE lower(family_key)=lower($1)', [key])).rows[0]) throw conflict('A template family with this key already exists.', 'template_key_conflict');
       const familyId = randomUUID(); const draftId = randomUUID();
       const familyResult = await client.query(`INSERT INTO template_family(id,family_key,name,document_type,template_format,active,created_at,updated_at)
         VALUES($1,$2,$3,$4,$5,1,now(),now()) RETURNING *`, [familyId,key,name,type,format]);
       const draftResult = await client.query(`INSERT INTO template_draft(id,family_id,version,name,file_name,source_content,source_checksum,editor_snapshot,created_at,updated_at)
         VALUES($1,$2,1,$3,$4,$5,$6,$7,now(),now()) RETURNING *,length(source_content) source_size_bytes`,
-      [draftId,familyId,name,fileName,raw.content,digest,JSON.stringify(snapshot)]);
+      [draftId,familyId,name,fileName,content,digest,JSON.stringify(snapshot)]);
       if (rid) await client.query(`INSERT INTO contract_request(request_id,action,payload_hash,response_status,response_body,created_at)
         VALUES($1,'template.import',$2,201,$3,now())`, [rid,payloadHash,JSON.stringify({familyId,draftId})]);
       return { family: mapFamily(familyResult.rows[0]), draft: mapDraft({...draftResult.rows[0],document_type:type,template_format:format}) };
@@ -261,6 +297,13 @@ export class PgTemplateStore {
     const marked=await this.pool.query('UPDATE template_draft SET preview_version=version,preview_checksum=$2 WHERE id=$1 AND version=$3', [id,sourceChecksum(content),row.version]);
     if(marked.rowCount!==1) throw conflict('The template changed while its preview was being generated. Preview it again.','stale_preview');
     return { content, contentType: 'application/pdf', fileName: `${row.name.replace(/[^a-z0-9.-]+/gi,'-') || 'template'}-preview.pdf` };
+  }
+
+  async originalData(id:string):Promise<{remaining:string[];version:number}>{
+    const row=(await this.pool.query('SELECT d.version,d.source_content,d.editor_snapshot,f.document_type,t.settings FROM template_draft d JOIN template_family f ON d.family_id=f.id JOIN template_intelligence t ON t.id=1 WHERE d.id=$1',[id])).rows[0];
+    if(!row)throw notFound('Template draft was not found.');
+    const remaining=row.settings.residual&&row.editor_snapshot.originalChecks?.length?checkOriginalText(row.source_content,row.document_type,row.editor_snapshot):[];
+    return {remaining,version:row.version};
   }
 
   async sourceDraft(id: string): Promise<{ content: Buffer; contentType: string; fileName: string; format: TemplateFormat }> {

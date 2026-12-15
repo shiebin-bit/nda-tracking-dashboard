@@ -1,3 +1,4 @@
+import {IntelligenceSettingsPanel} from './intelligence-panel';
 import {DocumentFilenameSettings} from './document-filename-settings';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Files,Clock3,CalendarClock,AlertTriangle,Mail,ArrowUpRight,Plus,X,Search,Check,ChevronRight,ShieldCheck,Download,Upload,Info,Save,History as HistoryIcon,RefreshCw} from 'lucide-react';
@@ -79,6 +80,7 @@ export function SettingsPage({showEmail=false,onConnectionDirty,data,busy,onDirt
   const [backupError,setBackupError]=useState('');
   useEffect(()=>{onConnectionDirty?.(connectionDirty);return()=>onConnectionDirty?.(false);},[connectionDirty,onConnectionDirty]);
   const [emailRefresh,setEmailRefresh]=useState(0);
+  const [intelDirty,setIntelDirty]=useState(false);
   const [documentDirty,setDocumentDirty]=useState(false);
   const normalized=(value:Settings):Settings=>({...value,ccEmails:value.ccEmails?.length?value.ccEmails:value.ccEmail?[value.ccEmail]:[],ccEmail:value.ccEmails?.[0]??value.ccEmail??''});
   const [settings,setSettings]=useState(()=>normalized(data.settings));const [reminderDays,setReminderDays]=useState(()=>data.settings.reminderDays.map(String));const [error,setError]=useState('');const [restore,setRestore]=useState<unknown|null>(null);const [restoreText,setRestoreText]=useState('');
@@ -86,23 +88,24 @@ export function SettingsPage({showEmail=false,onConnectionDirty,data,busy,onDirt
   useEffect(()=>{const saved:Settings=JSON.parse(savedSettings);setSettings(saved);setReminderDays(saved.reminderDays.map(String));},[savedSettings]);
   const dayValidation=useMemo(()=>{try{return {days:normalizeReminderDays(reminderDays.map(value=>value.trim()?Number(value):NaN)),error:''};}catch(e){return {days:null,error:e instanceof Error?e.message:'Enter valid reminder days.'};}},[reminderDays]);
   const hasChanges=!dayValidation.days||JSON.stringify({...settings,reminderDays:dayValidation.days})!==savedSettings;
-  useEffect(()=>onDirty(hasChanges||documentDirty),[hasChanges,documentDirty,onDirty]);
+  useEffect(()=>onDirty(hasChanges||documentDirty||intelDirty),[hasChanges,documentDirty,intelDirty,onDirty]);
   const update=(k:'recipientEmail'|'senderEmail'|'sendTime',v:string)=>{setSettings(s=>({...s,[k]:v}));setError('');};
   const changeDays=(next:string[])=>{setReminderDays(next);setError('');};
   const submit=async(e:FormEvent)=>{e.preventDefault();if(!dayValidation.days){setError(dayValidation.error);return;}const isValid=(s:string)=>!s||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);const cc=settings.ccEmails??[];if(![settings.recipientEmail,settings.senderEmail,...cc].every(isValid)){setError('Enter valid email addresses, or leave optional fields blank.');return;}if(cc.length>10){setError('Add up to 10 CC recipients.');return;}if(cc.some((value,index)=>cc.findIndex(item=>item.toLocaleLowerCase()===value.toLocaleLowerCase())!==index)){setError('Remove duplicate CC recipients.');return;}if(cc.some(value=>value.toLocaleLowerCase()===settings.recipientEmail.trim().toLocaleLowerCase())){setError('The reminder recipient cannot also be a CC recipient.');return;}if(settings.automaticRemindersEnabled&&(!settings.recipientEmail.trim()||!settings.senderEmail.trim())){setError('Choose a verified sender and enter a reminder recipient before enabling automatic reminders.');return;}setError('');const next={...settings,ccEmails:cc,ccEmail:cc[0]??'',reminderDays:dayValidation.days};if(await onSave(next)){setSettings(next);setReminderDays(next.reminderDays.map(String));}};
   const readBackup=async(file?:File)=>{if(!file)return;try{const b=JSON.parse(await file.text());if(!b||b.schemaVersion!==1||!Array.isArray(b.records)||!Array.isArray(b.history))throw new Error('This is not an NDA Tracker backup.');setRestore(b);setRestoreText(`${b.records.length} agreements and ${b.history.length} history entries`);setBackupError('');}catch(e){setBackupError(e instanceof Error?e.message:'Backup could not be read.');}};
   const sections:[string,string,boolean][]=[
     ['reminders','Reminders',hasChanges],['email','Email',connectionDirty],
-    ['files','Document file names',documentDirty],['backups','Backups',false],
+    ['files','Document file names',documentDirty],['templates','Template intelligence',intelDirty],['backups','Backups',false],
   ];
   if(desktopApp)sections.push(['application','Application',false]);
-  const unsaved=hasChanges||connectionDirty||documentDirty;
+  const unsaved=hasChanges||connectionDirty||documentDirty||intelDirty;
   return <div className="settings-workspace">
     <nav className="settings-tabs" aria-label="Settings sections">
       {sections.map(([key,label,changed])=><button type="button" key={key} aria-pressed={section===key} onClick={()=>setSection(key)}>
         {label}{changed&&<span aria-label="Unsaved changes"> •</span>}</button>)}
     </nav>
     <DesktopSettings section={section} onDirty={setConnectionDirty} blockRestore={unsaved}/>
+    <div hidden={section!=='templates'}><IntelligenceSettingsPanel onDirty={setIntelDirty}/></div>
     <div hidden={section!=='files'}><DocumentFilenameSettings onDirty={setDocumentDirty}/></div>
     <div hidden={section!=='reminders'}><form id="reminder-preferences" tabIndex={-1} className="panel settings-panel" onSubmit={submit} noValidate><div className="panel-heading"><div><h2>Reminder preferences</h2><p>Choose who receives the daily digest and when to check.</p></div><Badge tone={data.settings.automaticRemindersEnabled?'teal':'gray'}>{data.settings.automaticRemindersEnabled?'Automatic reminders on':'Automatic reminders off'}</Badge></div><div className="settings-body"><div className="field-grid"><div className="field"><label htmlFor="recipient-email">Reminder recipient email</label><input disabled={busy} id="recipient-email" type="email" placeholder="you@school.edu.my" value={settings.recipientEmail} onChange={e=>update('recipientEmail',e.target.value)}/><small>Daily reminders go to this inbox.</small></div><CcEmailEditor emails={settings.ccEmails??[]} recipient={settings.recipientEmail} disabled={busy} onChange={emails=>{setSettings(current=>({...current,ccEmails:emails,ccEmail:emails[0]??''}));setError('');}} onError={setError}/><div className="field"><label htmlFor="sender-email">Brevo sender email</label><input disabled={busy} id="sender-email" type="email" placeholder="Verified sender email" value={settings.senderEmail} onChange={e=>update('senderEmail',e.target.value)}/></div><div className="field"><label htmlFor="send-time">Daily check time</label><input disabled={busy} id="send-time" type="time" value={settings.sendTime} onChange={e=>update('sendTime',e.target.value)}/><small>Malaysia time (UTC+8). One daily digest when automatic reminders are enabled.</small></div></div><label className="automatic-reminders-toggle"><input type="checkbox" checked={!!settings.automaticRemindersEnabled} disabled={busy} onChange={event=>{setSettings(current=>({...current,automaticRemindersEnabled:event.target.checked}));setError('');}}/><span><strong>Enable automatic reminders</strong><small>Send a daily digest to the saved recipient and optional CC recipients. Save preferences to apply.</small></span></label><div className="rules-box">
       <h3>Reminder rules</h3>

@@ -22,6 +22,22 @@ EOI uses the same generate, preview, download, print, signed-copy upload and man
 
 The initial EOI retains the supplied clauses and introduces reusable company/project fields and representative signature, name, designation and date positions. Signature authenticity remains a human check. Document uploads are not an electronic signature service.
 
+## Import a completed agreement
+
+1. Open **Templates → New template**. Choose **Import document** for a single DOCX or blank PDF. **Compare documents** accepts two DOCX files with the same layout. Document A supplies the template. Document B is processed in memory for this comparison and is never saved in the library.
+2. Choose NDA or EOI. For a completed agreement, select the original supplier and project to narrow record matching. You can also select a previously published reference template. The source DOCX remains on this device with the saved draft.
+3. Select **Review fields**. Green marks show selected positions. Amber marks need review. Select an item to locate it, expand its occurrences to exclude a specific position, or select any editable phrase in a paragraph and choose **Set selection as field**. A new custom label creates a text field. The draft editor lets you change its type and formatting.
+4. Check that each selection covers the entire intended value. Names shared by both examples, address fragments, ambiguous dates and differences in clauses can be missed or misclassified. Keep legal clauses and signature lines unchanged unless you have verified the proposed replacement. Check the original text warnings.
+5. Use **Save draft & preview**. Try a different supplier and project, refresh the preview, and check every page. **Continue to editor** lets you adjust the draft or publish a uniquely labelled version. An unsuccessful preview leaves a saved draft to correct.
+
+**Update from file** reuses a published version's field definitions where possible. Check missing fields before confirming replacement of the current working draft. To keep unpublished work, save and publish it first or import into a new template. **Duplicate template** copies a selected published version to a new family.
+
+### Local settings and privacy
+
+**Settings → Template intelligence** controls record matching, repeated wording, previous templates, extra fixed company text and original text checks. **Remember** saves the label and field source when you save the draft. Review or remove mappings in the field dictionary. Avoid entering client values as dictionary labels. Complete SQLite backups include these settings.
+
+Detection uses local rules. No cloud AI service, API key or model download is required. A Word check looks for recognized values left in document text, common headers, footers, notes, comments and properties. It cannot guarantee removal of personal data. Review images, revision history and hidden content in the original document before use.
+
 ## Template drafts and published versions
 
 Upload a DOCX or PDF in Templates, choose NDA or EOI, and define the fields. Source uploads are limited to 20 MiB. Edit a draft, save it, generate its preview and review every page before publishing a new version. Saving later changes requires another preview. A publish creates an immutable version; old contract files do not change.
@@ -51,6 +67,8 @@ Complex Word fields, bookmarks, section boundaries, merged/nested tables and oth
 DOCX templates generate both Word and PDF using the bundled local LibreOffice converter. Text edits preserve surrounding run styles. Very complex changes are rejected with an explanation instead of flattening the paragraph. Review every generated page before publishing.
 
 ### PDF templates
+
+For a blank PDF form, review the detected text field names and positions. On save, controls become static and selected fields receive text at the reviewed positions. Use a blank form without existing entries, scripts or XFA. Other controls, including checkboxes, are not mapped. Use the position editor for a plain PDF.
 
 The uploaded page remains fixed. Define the page and rectangle for each field, with its font size and alignment; the same field can appear more than once. Text must fit the selected area. Invalid coordinates and overflowing content stop generation rather than silently clipping text.
 

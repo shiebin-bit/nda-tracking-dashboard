@@ -29,7 +29,7 @@ export function parseTemplateUpload(request: IncomingMessage): Promise<TemplateU
     let parser: ReturnType<typeof Busboy>;
     try {
       parser = Busboy({ headers: request.headers, limits: {
-        files: 1, fileSize: fileLimit + 1, fields: 8, fieldSize: 65_536, fieldNameSize: 60, parts: 10,
+        files: 1, fileSize: fileLimit + 1, fields: 8, fieldSize: 900_000, fieldNameSize: 60, parts: 10,
       } });
     } catch {
       fail(new AppError(415, 'unsupported_media_type', 'Upload a DOCX or PDF using multipart/form-data.'));
@@ -48,7 +48,7 @@ export function parseTemplateUpload(request: IncomingMessage): Promise<TemplateU
     request.once('aborted', () => fail(badRequest('Template upload interrupted.', 'upload_aborted')));
     request.once('error', fail);
     parser.on('field', (name, value, info) => {
-      if (info.valueTruncated || !['requestId', 'key', 'name', 'documentType', 'familyId', 'expectedVersion'].includes(name)
+      if (info.valueTruncated || !['requestId', 'key', 'name', 'documentType', 'familyId', 'expectedVersion', 'review'].includes(name)
           || Object.hasOwn(fields, name)) {
         fail(badRequest('The template form fields are invalid.', 'invalid_template_upload'));
       } else fields[name] = value;

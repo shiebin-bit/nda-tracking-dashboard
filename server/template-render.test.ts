@@ -18,6 +18,17 @@ function docx(xml: string): Buffer {
 const documentXml=(body:string)=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr/></w:body></w:document>`;
 
 describe('managed template rendering',()=>{
+  it('round trips empty Word text nodes between styled runs when a completed EOI is reused',()=>{
+    const raw=docx(documentXml('<w:p><w:r><w:t/></w:r><w:r><w:t xml:space="preserve">For </w:t></w:r><w:r><w:t xml:space="preserve"/></w:r><w:r><w:t>Example Company</w:t></w:r></w:p>'));
+    const snapshot=inspectDocxTemplate(raw);
+    expect(snapshot.regions![0].text).toBe('For Example Company');
+    snapshot.regions![0].text='For {recipient_name}';
+    snapshot.fields=[{key:'recipient_name',label:'Supplier',source:'recipient_name',required:true,type:'text',appearance:{fontWeight:'bold'}}];
+    const edited=applyDocxEditor(raw,snapshot);
+    expect(inspectDocxTemplate(edited).regions![0].text).toBe('For {recipient_name}');
+    const values=createFfmContractDefaults();values.recipient.name='Different Company';
+    expect(inspectDocxTemplate(renderContractDocx(edited,values)).regions![0].text).toBe('For Different Company');
+  });
   it('validates calendar dates and formats custom date aliases in English',()=>{
     const fields=normalizeFieldSchema([{key:'signed_on',source:'custom_date',label:'Signature date',type:'date'}]);
     expect(resolveTemplateFields(createFfmContractDefaults(),{custom_date:'2026-11-17'},fields).signed_on).toBe('17 November 2026');

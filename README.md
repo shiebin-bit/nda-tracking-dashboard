@@ -57,6 +57,8 @@ Users select an NDA or EOI template, prepare documents, generate files and keep 
 - Supplier IDs and shared projects, with explicit assignment of existing agreements/documents and review of linked groups
 - Searchable supplier/project selection by ID or name in Documents
 - Configurable Word/PDF/ZIP download names using saved generation details
+- Local Word field suggestions from supplier records, project data, labels and previous versions
+- Side-by-side field review, comparison of two DOCX files, and reusable mappings for blank PDF text inputs
 - Versioned template drafts with published-version history and protected copy-to-draft
 - Select text to bind a field, replace repeated text, undo edits and inspect field locations
 - DOCX paragraph/cell editing with preserved run styles, plus fixed-layout PDF field placement and bold field values
@@ -76,7 +78,7 @@ Users select an NDA or EOI template, prepare documents, generate files and keep 
 | **Documents** | Choose a template through New document, prepare drafts, keep signed copies, and confirm NDAs into tracking |
 | **Suppliers** | Check each project's NDA and EOI status, link projects and create missing documents with supplier details filled in |
 | **Projects** | Manage active and archived projects, link suppliers, review signed requirements and filter incomplete suppliers |
-| **Templates** | Import DOCX/PDF, edit text or field positions, preview and publish immutable versions |
+| **Templates** | Compare Word files, review suggested fields, duplicate published templates and update drafts from revised files |
 | **Input** | Register, edit, and renew tracking records using the original Excel fields |
 | **History** | Review record changes, imports, renewals, notes, settings changes, and recovery activity |
 | **Settings** | Configure reminder recipients, CC, check time, milestone days, email delivery, and backups |

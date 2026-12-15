@@ -14,6 +14,26 @@ describe('document settings and template version HTTP integration',()=>{
   beforeAll(async()=>{({pool,cleanup}=await sqliteTestPool('nda-documents-ux'));const allowedHosts=new Set<string>();server=createServer(createHandler(pool,{port:3000,publicDir:'missing',allowedHosts,bodyLimitBytes:10*1024*1024,converterUrl:'http://127.0.0.1:1'}, {validateAutomaticSettings:async()=>{throw new Error('Naming changes must not validate or change mail.');}} as never));await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${(server.address() as AddressInfo).port}`;allowedHosts.add(new URL(origin).host);});
   afterAll(async()=>{if(server)await new Promise<void>(resolve=>server.close(()=>resolve()));await cleanup?.();});
   const json=async(path:string,body?:unknown,method=body?'POST':'GET')=>{const response=await fetch(origin+'/api'+path,{method,headers:body?{'content-type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});return {status:response.status,body:await response.json() as any};};
+  it('keeps template settings separate, checks revisions and analyzes without creating drafts',async()=>{
+    const path='/template-intelligence';
+    const before=(await json('/state')).body;
+    const settings=(await json(path)).body;
+    settings.settings.dictionary=[{label:'Buyer',source:'recipient_name'}];
+    expect((await json(path,settings,'PUT')).status).toBe(200);
+    expect((await json(path,settings,'PUT')).status).toBe(409);
+    expect((await json(path)).body.settings.dictionary).toEqual(settings.settings.dictionary);
+    settings.settings.dictionary.push({label:'buyer',source:'recipient_address'});
+    expect((await json(path,{...settings,revision:1},'PUT')).status).toBe(400);
+    const drafts=(await json('/contract-template-drafts')).body;
+    const pdf=await PDFDocument.create(),page=pdf.addPage();
+    pdf.getForm().createTextField('Project name').addToPage(page,{x:10,y:40,width:200,height:20});
+    const form=new FormData();form.set('file',new Blob([new Uint8Array(await pdf.save())]),'blank.pdf');form.set('documentType','eoi');
+    const response=await fetch(origin+'/api/contract-templates/analyze',{method:'POST',body:form});
+    expect(response.status).toBe(200);
+    expect((await response.json() as any).snapshot.formInputs).toMatchObject([{field:'Project name',page:1}]);
+    expect((await json('/contract-template-drafts')).body).toEqual(drafts);
+    expect((await json('/state')).body).toEqual(before);
+  });
   it('stores ordered naming settings independently and rejects stale or duplicate fields',async()=>{
     const before=(await json('/state')).body;
     const original=await json('/document-settings');expect(original.status).toBe(200);

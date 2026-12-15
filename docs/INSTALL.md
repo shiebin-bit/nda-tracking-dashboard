@@ -1,10 +1,10 @@
 # NDA Tracker — Windows Installation Guide
 
-This guide applies to the **v0.5.0 Windows x64 application**.
+This guide applies to the **v0.6.0 Windows x64 application**.
 
 ## Install and open
 
-1. Download `NDA-Tracker-Setup-0.3.0-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases).
+1. Download `NDA-Tracker-Setup-0.6.0-x64.exe` and its SHA-256 file from [GitHub Releases](https://github.com/shiebin-bit/nda-tracking-dashboard/releases).
 2. Run the installer, choose an installation folder and finish setup.
 3. Open **NDA Tracker** from the desktop shortcut or Start menu.
 
@@ -35,9 +35,9 @@ Open **Settings → Application → Windows notifications** and select **Test no
 
 Open **Settings → Application → Application updates**. Choose **Check for updates**, then **Download update** when a newer version is available. After the download, save your work and choose **Install and restart**. Confirm the native dialog to continue. The app finishes background work and saves a verified complete safety backup before starting the installer. Downloads and installation never start automatically; normal Quit does not install a downloaded update.
 
-If you have **v0.4.0, v0.3.0 or v0.2.0**, use the Application updates controls above. If you have **v0.2.0-beta.6**, open **Settings → Desktop workspace → Application updates** and check for updates. If you have **beta.5 or earlier**, install v0.5.0 directly into your current application folder. You can skip intermediate versions.
+If you have **v0.5.0, v0.4.0, v0.3.0 or v0.2.0**, use the Application updates controls above. If you have **v0.2.0-beta.6**, open **Settings → Desktop workspace → Application updates** and check for updates. If you have **beta.5 or earlier**, install v0.6.0 directly into your current application folder. You can skip intermediate versions.
 
-Upgrading from a version older than v0.3.0 upgrades the local database and saves a verified copy of the previous database in `backups/migrations`. Keep that copy if you need to return to an earlier version. The upgraded database requires v0.3.0 or later. Upgrades from v0.3.0 or v0.4.0 keep the existing project roster and database schema. Existing supplier and project links on documents are included in the checklist automatically.
+The first v0.6.0 launch upgrades earlier workspaces to SQLite schema 5. It verifies a copy of the original database in `backups/migrations` before adding the template preferences and field dictionary. Keep that copy if you need to return to an earlier app. Older app versions cannot open the upgraded database. Back up new work before restoring any earlier snapshot.
 
 Starting with v0.2.0, the app checks for stable releases. Checking and downloading require GitHub access. You can continue working locally if a check fails.
 
